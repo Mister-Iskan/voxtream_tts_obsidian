@@ -1,0 +1,329 @@
+.voxtream3-tts-settings .voxtream3-tts-language {
+  display: flex;
+  align-items: center;
+  gap: var(--size-4-2);
+}
+
+.voxtream3-tts-language > span {
+  display: inline-flex;
+  color: var(--text-muted);
+  --icon-size: 18px;
+}
+
+.voxtream3-tts-settings .setting-item-info {
+  overflow-wrap: anywhere;
+}
+
+.voxtream3-tts-settings .setting-item-control {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+.voxtream3-tts-settings .setting-item-control select {
+  max-width: min(100%, 18rem);
+}
+
+.voxtream3-tts-settings input[type="text"] {
+  unicode-bidi: plaintext;
+}
+
+.voxtream3-tts-environment .setting-item {
+  flex-wrap: wrap;
+  gap: var(--size-4-3);
+}
+
+.voxtream3-tts-environment .setting-item-info {
+  min-width: min(100%, 16rem);
+}
+
+.voxtream3-tts-environment .setting-item-control {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+}
+
+.voxtream3-tts-environment progress {
+  max-width: 100%;
+  accent-color: var(--interactive-accent);
+}
+
+.voxtream3-tts-settings .voxtream3-tts-save {
+  flex-wrap: wrap;
+  gap: var(--size-4-2);
+}
+
+.voxtream3-tts-settings .voxtream3-tts-download {
+  flex: 1 1 9rem;
+  min-width: 4rem;
+  max-width: 12rem;
+  height: 8px;
+  margin: 0;
+  accent-color: var(--interactive-accent);
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.voxtream3-tts-settings .voxtream3-tts-download::-webkit-progress-bar {
+  background: var(--background-modifier-border);
+}
+
+.voxtream3-tts-settings .voxtream3-tts-download::-webkit-progress-value {
+  background: var(--interactive-accent);
+  border-radius: 6px;
+  transition: width 160ms ease;
+}
+
+.voxtream3-tts-developer {
+  margin-top: 1.5em;
+}
+
+.voxtream3-tts-developer summary {
+  font-weight: var(--font-semibold);
+  cursor: pointer;
+}
+
+.voxtream3-tts-settings .voxtream3-tts-log {
+  overflow: auto;
+  min-height: 6em;
+  max-height: 16em;
+  padding: 12px;
+  border-radius: var(--radius-m);
+  background: var(--background-secondary);
+  color: var(--text-muted);
+  font: 12px/1.6 var(--font-monospace);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.voxtream3-tts-indicator {
+  --voxtream3-bg: color-mix(in srgb, var(--background-modifier-border) 58%, transparent);
+  --voxtream3-fg: var(--text-muted);
+  --voxtream3-accent: var(--text-faint);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 280px;
+  padding: 6px 12px;
+  border: 1px solid color-mix(in srgb, var(--voxtream3-accent) 22%, transparent);
+  border-radius: 999px;
+  background:
+    radial-gradient(circle at top left, color-mix(in srgb, var(--voxtream3-accent) 14%, transparent), transparent 55%),
+    var(--voxtream3-bg);
+  color: var(--voxtream3-fg);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 6%, transparent);
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+.voxtream3-tts-indicator__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.voxtream3-tts-indicator__dot {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: var(--voxtream3-accent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--voxtream3-accent) 16%, transparent);
+  transition: transform 180ms ease, background 180ms ease, box-shadow 180ms ease;
+}
+
+.voxtream3-tts-indicator__copy {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.25;
+  max-width: min(21rem, 35vw);
+  min-width: 0;
+}
+
+.voxtream3-tts-indicator__model,
+.voxtream3-tts-indicator__label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.voxtream3-tts-indicator__model {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.voxtream3-tts-indicator__model[data-state="warming"],
+.voxtream3-tts-indicator__model[data-state="interrupted"] {
+  color: var(--color-orange);
+}
+
+.voxtream3-tts-indicator__model[data-state="warm"] {
+  color: var(--color-green);
+}
+
+.voxtream3-tts-indicator__playback {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.voxtream3-tts-indicator__label {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.voxtream3-tts-indicator__meta {
+  direction: ltr;
+  color: var(--text-faint);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.voxtream3-tts-waves {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 3px;
+  margin-inline-start: auto;
+  height: 16px;
+}
+
+.voxtream3-tts-waves span {
+  width: 3px;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in srgb, white 34%, var(--voxtream3-accent)), var(--voxtream3-accent));
+  transform-origin: center bottom;
+  animation: voxtream3-tts-wave 0.95s ease-in-out infinite;
+}
+
+.voxtream3-tts-waves span:nth-child(2) {
+  animation-delay: 0.12s;
+}
+
+.voxtream3-tts-waves span:nth-child(3) {
+  animation-delay: 0.24s;
+}
+
+.voxtream3-tts-waves span:nth-child(4) {
+  animation-delay: 0.36s;
+}
+
+.voxtream3-tts-indicator.is-idle {
+  --voxtream3-bg: color-mix(in srgb, var(--background-secondary) 72%, transparent);
+  --voxtream3-fg: var(--text-muted);
+  --voxtream3-accent: var(--text-faint);
+}
+
+.voxtream3-tts-indicator.is-loading {
+  --voxtream3-bg: color-mix(in srgb, var(--color-orange) 11%, var(--background-secondary));
+  --voxtream3-fg: var(--text-normal);
+  --voxtream3-accent: var(--color-orange);
+}
+
+.voxtream3-tts-indicator.is-loading .voxtream3-tts-indicator__dot {
+  animation: voxtream3-tts-pulse 1.15s ease-in-out infinite;
+}
+
+.voxtream3-tts-indicator.is-speaking {
+  --voxtream3-bg: color-mix(in srgb, var(--color-cyan) 13%, var(--background-secondary));
+  --voxtream3-fg: var(--text-normal);
+  --voxtream3-accent: var(--color-cyan);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 8%, transparent),
+    0 0 18px color-mix(in srgb, var(--color-cyan) 20%, transparent);
+}
+
+.voxtream3-tts-indicator.is-speaking .voxtream3-tts-indicator__dot {
+  animation: voxtream3-tts-pulse 0.9s ease-in-out infinite;
+}
+
+.voxtream3-tts-indicator.is-paused {
+  --voxtream3-bg: color-mix(in srgb, var(--color-purple) 11%, var(--background-secondary));
+  --voxtream3-fg: var(--text-normal);
+  --voxtream3-accent: var(--color-purple);
+}
+
+.voxtream3-tts-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.voxtream3-tts-control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--voxtream3-accent) 22%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background-primary) 40%, transparent);
+  color: var(--voxtream3-fg);
+  cursor: pointer;
+  transition: transform 120ms ease, background 120ms ease, border-color 120ms ease, opacity 120ms ease;
+}
+
+.voxtream3-tts-control:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--voxtream3-accent) 10%, var(--background-primary));
+  border-color: color-mix(in srgb, var(--voxtream3-accent) 38%, transparent);
+}
+
+.voxtream3-tts-control:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.voxtream3-tts-control svg {
+  width: 14px;
+  height: 14px;
+}
+
+.voxtream3-tts-control--power {
+  margin-inline-start: 3px;
+}
+
+.voxtream3-tts-control--power:hover:not(:disabled) {
+  color: var(--text-error);
+  border-color: currentColor;
+}
+
+.voxtream3-tts-control--speed,
+.voxtream3-tts-control--volume {
+  direction: ltr;
+  width: auto;
+  min-width: 40px;
+  padding: 0 8px;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes voxtream3-tts-pulse {
+  0%, 100% {
+    transform: scale(0.92);
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--voxtream3-accent) 16%, transparent);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 7px color-mix(in srgb, var(--voxtream3-accent) 12%, transparent);
+  }
+}
+
+@keyframes voxtream3-tts-wave {
+  0%, 100% {
+    transform: scaleY(0.26);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}

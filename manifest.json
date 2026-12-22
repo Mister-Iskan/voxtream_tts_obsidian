@@ -1,0 +1,9 @@
+{
+  "id": "voxtream3-tts",
+  "name": "VoXtream3 TTS",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Read selected Markdown and PDF text with local VoXtream3.",
+  "author": "Voxtream3",
+  "isDesktopOnly": true
+}

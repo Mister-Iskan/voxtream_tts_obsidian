@@ -1,0 +1,85 @@
+# Node.js dependencies and build caches
+node_modules/
+.npm/
+.pnpm-store/
+*.tsbuildinfo
+
+# Python environments, caches, and test output
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+
+# Local runtime files and generated audio
+generated_audio/
+debug_audio/
+runtime_audio/
+.tts-runtime/
+/.runtime/
+.obsidian/
+*.wav
+*.mp3
+*.flac
+*.ogg
+*.m4a
+*.opus
+*.webm
+*.aac
+*.aiff
+*.aif
+/voices/*
+!/voices/README.md
+*.gguf
+*.onnx
+*.safetensors
+
+# Downloaded model assets and Hugging Face caches
+models/
+model_cache/
+.cache/
+huggingface/
+
+# Local settings, credentials, and secrets
+.env
+.env.*
+!.env.example
+.envrc
+.npmrc
+.pypirc
+.netrc
+.ssh/
+*.pem
+*.key
+*.p12
+*.pfx
+secrets.*
+credentials.*
+cookies.txt
+*.cookies.txt
+cookies.json
+config.json
+*.local.json
+data.json
+
+# Logs and local release artifacts
+*.log
+logs/
+release/
+dist/
+*.zip
+*.bak
+*.backup
+*~
+
+# Editor and operating-system files
+.DS_Store
+.idea/
+.vscode/
