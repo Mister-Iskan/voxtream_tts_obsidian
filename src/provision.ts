@@ -37,7 +37,7 @@ const platform = windows ? {
 };
 
 const sources = [
-  ["voxtream_tts_core", "113ad536d661f228b6f0a7cf0fc6df9b6bbd7743", "8e07b9bf0b6bc40f1ff90e15b88fc954e0981d8ccaf73e114796d53233b8f478"],
+  ["voxtream_tts_core", "96bfd7b8d4dd70f9b90101d8d981f1d94905a624", "318b15c026ea84d538cdecf52dd2b2308d24e1060397ca6deed01f514fedc7ff"],
   ["yt_cut", "e9e0de1aaedc965e8165a051643292d1a8a9e5f0", "6c6c9876c03822098ecb615148c42360c815c620907330f69d8f5552db7c7ce1"]
 ];
 
