@@ -80,7 +80,7 @@
   "verify": "Verify files",
   "repair": "Repair",
   "remove": "Remove…",
-  "installHint": "Python, the model and the YouTube cutter are stored outside the vault.",
+  "installHint": "Install outside the vault. This requires an internet connection and downloads several GB.",
   "diskSize": "Disk space: {value}",
   "install": "Install",
   "unsupported": "No package for this platform. You can use your own Python installation.",

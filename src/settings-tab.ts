@@ -2,6 +2,7 @@ import { App, Notice, PluginSettingTab, setIcon, Setting } from "obsidian";
 import { join } from "path";
 import { installation, lease, runtimePaths } from "./device";
 import { EnvironmentPanel } from "./environment-panel";
+import { supported } from "./environment";
 import { interfaceNames } from "./i18n";
 import { isLanguageCode } from "./languages";
 import type VoXtreamTtsPlugin from "./main";
@@ -109,6 +110,20 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     this.environment.dispose();
     this.youtubeSave?.abort();
     this.hide();
+  }
+
+  offerSetup(): void {
+    const root = this.plugin.deviceDirectory;
+    if (!root || this.plugin.settings.pythonCommand || this.plugin.maintaining) return;
+    try {
+      if (!supported || installation(root)) return;
+      const key = "voxtream3-tts:setup-offered";
+      if (this.plugin.app.loadLocalStorage?.(key)) return;
+      this.plugin.app.saveLocalStorage?.(key, "1");
+      this.environment.offer("install");
+    } catch {
+      return;
+    }
   }
 
   private addYoutubeSettings(voices: string | null): void {

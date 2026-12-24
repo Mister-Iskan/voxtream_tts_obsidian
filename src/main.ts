@@ -76,6 +76,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
     const tab = new VoXtreamSettingsTab(this.app, this);
     this.addSettingTab(tab);
     this.register(() => tab.dispose());
+    this.app.workspace.onLayoutReady(() => tab.offerSetup());
   }
 
   onunload(): void {

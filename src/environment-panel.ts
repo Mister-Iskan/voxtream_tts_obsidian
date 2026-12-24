@@ -1,8 +1,8 @@
 import { readdirSync } from "fs";
-import { Notice, Setting } from "obsidian";
+import { Modal, Notice, Setting } from "obsidian";
 import { join } from "path";
 import { installation } from "./device";
-import { distribution, manage, Task } from "./environment";
+import { manage, requiredGB, supported, Task } from "./environment";
 import type VoXtreamTtsPlugin from "./main";
 import { Label, UiError } from "./messages";
 import { isVoiceFileName } from "./types";
@@ -15,6 +15,9 @@ export class EnvironmentPanel {
   private progress?: { label: Label; percent: number };
   private result?: Label | Error;
   private confirm = false;
+  private modal?: Modal;
+  private modalBody?: HTMLElement;
+  private disposed = false;
 
   constructor(private readonly plugin: VoXtreamTtsPlugin, private readonly savingVoice: () => boolean) {}
 
@@ -29,8 +32,79 @@ export class EnvironmentPanel {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.detach();
     this.operation?.abort();
+    this.modal?.close();
+  }
+
+  private setupDescription(): string {
+    const { ui } = this.plugin;
+    const space = requiredGB.toLocaleString(ui.locale, { style: "unit", unit: "gigabyte" });
+    return [
+      ui.strings.installHint,
+      "uv · Python 3.13 · FFmpeg · Node.js · eSpeak NG · VoXtream3 · yt_cut",
+      ui.format({ key: "downloadFrom", value: "GitHub, PyPI, conda-forge, npm, NLTK, Hugging Face" }),
+      ui.format({ key: "diskSize", value: space })
+    ].join("\n");
+  }
+
+  offer(task: "install" | "repair"): void {
+    if (this.disposed || this.operation || this.modal || !supported) return;
+    const modal = new Modal(this.plugin.app);
+    this.modal = modal;
+    const { strings } = this.plugin.ui;
+    modal.titleEl.setText("VoXtream3 · " + strings.environment);
+    for (const text of this.setupDescription().split("\n")) modal.contentEl.createEl("p", { text });
+    new Setting(modal.contentEl)
+      .addButton((button) => button.setButtonText(strings.cancel).onClick(() => modal.close()))
+      .addButton((button) => button.setButtonText(task === "install" ? strings.install : strings.repair).setCta().onClick(() => {
+        this.modal = undefined;
+        modal.close();
+        void this.run(task);
+      }));
+    modal.onClose = () => { if (this.modal === modal) this.modal = undefined; };
+    modal.open();
+  }
+
+  private showProgress(): void {
+    if (this.disposed || this.modal) return;
+    const modal = new Modal(this.plugin.app);
+    this.modal = modal;
+    modal.titleEl.setText(this.plugin.ui.strings.environment);
+    this.modalBody = modal.contentEl.createDiv();
+    modal.onClose = () => {
+      if (this.modal === modal) {
+        if ((this.progress?.percent ?? 0) < 96) this.operation?.abort();
+        this.modal = undefined;
+        this.modalBody = undefined;
+      }
+    };
+    modal.open();
+    this.renderProgress();
+  }
+
+  private renderProgress(): void {
+    const body = this.modalBody;
+    if (!body) return;
+    body.empty();
+    const { ui } = this.plugin;
+    if (!this.operation) {
+      if (this.result) body.createEl("p", { text: ui.format(this.result), attr: { role: "status" } });
+      new Setting(body).addButton((button) => button.setButtonText("OK").onClick(() => this.modal?.close()));
+      return;
+    }
+    body.createEl("p", { text: this.progress ? ui.format(this.progress.label) : ui.strings.stopping });
+    const bar = body.createEl("progress", { attr: { max: "100" } });
+    if (this.progress) {
+      bar.value = this.progress.percent;
+      body.createSpan({ text: " " + this.progress.percent + "%" });
+    }
+    if ((this.progress?.percent ?? 0) >= 96) return;
+    new Setting(body).addButton((button) => button.setButtonText(ui.strings.cancel).onClick(() => {
+      button.setDisabled(true);
+      this.operation?.abort();
+    }));
   }
 
   private render(): void {
@@ -73,24 +147,19 @@ export class EnvironmentPanel {
         .addButton((button) => button.setButtonText(strings.removeConfirm).setWarning().onClick(() => this.run("remove")));
       return;
     }
-    const source = distribution?.source;
-    const download = distribution?.archives.reduce((total, part) => total + part.bytes, 0) ?? 0;
-    const origin = source?.startsWith("https://") ? ui.format({ key: "downloadFrom", value: new URL(source).hostname }) + " · " + size(download)
-      : strings.offline;
     if (installed) {
-      const status = installed.checks === distribution?.checks ? strings.installed : strings.otherBuild;
-      row.setDesc(status + " · " + installed.version + " · " + size(installed.bytes) + " · " + strings.shared);
-      if (distribution) {
+      row.setDesc(strings.installed + " · " + installed.version + " · " + size(installed.bytes) + " · " + strings.shared);
+      if (supported) {
         row.addButton((button) => button.setButtonText(strings.verify).onClick(() => this.run("verify")))
-          .addButton((button) => button.setButtonText(strings.repair).setTooltip(origin).onClick(() => this.run("repair")));
+          .addButton((button) => button.setButtonText(strings.repair).onClick(() => this.offer("repair")));
       }
       row.addButton((button) => button.setButtonText(strings.remove).onClick(() => {
         this.confirm = true;
         this.render();
       }));
-    } else if (distribution) {
-      row.setDesc(strings.installHint + " " + origin + " · " + ui.format({ key: "diskSize", value: size(distribution.bytes) }))
-        .addButton((button) => button.setButtonText(strings.install).setCta().onClick(() => this.run("install")));
+    } else if (supported) {
+      row.setDesc(this.setupDescription())
+        .addButton((button) => button.setButtonText(strings.install).setCta().onClick(() => this.offer("install")));
     } else {
       row.setDesc(strings.unsupported);
     }
@@ -123,7 +192,7 @@ export class EnvironmentPanel {
 
   private async run(task: Task | "migrate"): Promise<void> {
     const root = this.plugin.deviceDirectory;
-    if (this.operation || !root) return;
+    if (this.disposed || this.operation || !root) return;
     if (this.savingVoice()) {
       new Notice(this.plugin.ui.strings.waitForClip);
       return;
@@ -133,8 +202,9 @@ export class EnvironmentPanel {
     this.task = task;
     const operation = this.operation = new AbortController();
     this.progress = undefined;
-    this.render();
     try {
+      if (task === "install" || task === "repair") this.showProgress();
+      this.render();
       await this.plugin.stopForMaintenance();
       operation.signal.throwIfAborted();
       if (task === "migrate") {
@@ -146,6 +216,7 @@ export class EnvironmentPanel {
         await manage(root, task, operation.signal, (label, percent) => {
           this.progress = { label, percent };
           this.render();
+          this.renderProgress();
         });
         if (task !== "verify") await this.plugin.updateSettings({ pythonCommand: "" });
         this.result = task === "remove" ? "removed"
@@ -158,6 +229,8 @@ export class EnvironmentPanel {
       this.plugin.maintaining = false;
       this.operation = undefined;
       this.render();
+      this.renderProgress();
+      if (!this.modalBody && !this.container && !this.disposed && this.result) new Notice(this.plugin.ui.format(this.result));
     }
   }
 }

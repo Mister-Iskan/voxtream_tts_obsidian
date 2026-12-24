@@ -5,6 +5,7 @@ import { build } from "esbuild";
 import { fakeContext, packet } from "./audio-fixtures.mjs";
 
 const bundled = await build({
+  loader: { ".py": "text" },
   stdin: {
     contents: `
       export { default as Plugin, getSelectedText } from "./main";
@@ -33,6 +34,7 @@ const bundled = await build({
           export function getLanguage() { return "ru"; }
           export const moment = { locale: () => "en" };
           export class PluginSettingTab {}
+          export class Modal {}
           export class Setting {}
           export class FileSystemAdapter { getBasePath() { return "/tmp/vault"; } }
           export class MarkdownView {}
@@ -52,7 +54,7 @@ const { Plugin, FileSystemAdapter, LANGUAGES, Notice, TtsBridgeCanceledError, ge
   = await import(`data:text/javascript;base64,${source}`);
 
 function workspace(markdown) {
-  return { getActiveViewOfType: () => markdown == null ? null : { editor: { getSelection: () => markdown } } };
+  return { onLayoutReady() {}, getActiveViewOfType: () => markdown == null ? null : { editor: { getSelection: () => markdown } } };
 }
 
 function createPlugin() {

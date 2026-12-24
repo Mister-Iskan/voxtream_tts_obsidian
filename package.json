@@ -4,8 +4,6 @@
   "description": "Read Obsidian selections with local VoXtream3.",
   "main": "main.js",
   "scripts": {
-    "pack:runtime": "python3.13 scripts/pack-runtime.py",
-    "pack:windows": ".venv\\Scripts\\python.exe scripts/pack-runtime.py",
     "typecheck": "tsc --noEmit -skipLibCheck",
     "build": "npm run typecheck && node esbuild.config.mjs production",
     "dev": "node esbuild.config.mjs",

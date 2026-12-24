@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -7,9 +6,9 @@ import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { build } from "esbuild";
 
-async function loadEnvironment(define = {}) {
+async function loadEnvironment(define = {}, plugins = []) {
   const bundle = await build({
-    define,
+    define, plugins, loader: { ".py": "text" },
     stdin: {
       contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types";',
       resolveDir: resolve(import.meta.dirname, "../src")
@@ -19,30 +18,35 @@ async function loadEnvironment(define = {}) {
   return import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
 }
 
-const api = await loadEnvironment();
+const api = await loadEnvironment({}, [{
+  name: "local-environment-fixture",
+  setup(builder) {
+    builder.onResolve({ filter: /^\.\/provision$/ }, () => ({ path: "provision", namespace: "fixture" }));
+    builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
+      contents: "export const supported = true, requiredGB = 0; export const provision = (...args) => globalThis.prepareFixture(...args);"
+    }));
+  }
+}]);
 
 test("selects only the native environment and matching interpreter and tools", async () => {
-  const packages = { "darwin-arm64": { checks: "mac" }, "win32-x64": { checks: "windows" } };
-  const load = (platform, arch, manifests = packages) => loadEnvironment({
+  const load = (platform, arch) => loadEnvironment({
     "process.platform": JSON.stringify(platform),
-    "process.arch": JSON.stringify(arch),
-    VOXTREAM_PACKAGE: JSON.stringify(manifests)
+    "process.arch": JSON.stringify(arch)
   });
   const mac = await load("darwin", "arm64");
-  assert.equal(mac.distribution.checks, "mac");
+  assert.equal(mac.supported, true);
   assert.equal(mac.runtimePaths("dir").python, join("dir", "runtime/bin/python3.13"));
   const windows = await load("win32", "x64");
   const { python, cutter, env } = windows.runtimePaths("dir");
-  assert.equal(windows.distribution.checks, "windows");
+  assert.equal(windows.supported, true);
   assert.equal(python, join("dir", "runtime", "python.exe"));
   assert.equal(cutter.python, join("dir", "cutter", "python.exe"));
   assert.equal(env.ESPEAK_LIBRARY, join("dir", "bin", "libespeak-ng.dll"));
   assert.equal(windows.systemTool("tar"), join(env.SystemRoot, "System32", "tar.exe"));
   assert.equal(windows.systemTool("curl"), join(env.SystemRoot, "System32", "curl.exe"));
   assert.doesNotMatch(env.PATH, /\/usr\/bin/);
-  assert.equal((await load("linux", "x64")).distribution, null);
-  assert.equal((await load("win32", "arm64")).distribution, null);
-  assert.equal((await load("win32", "x64", { "darwin-arm64": packages["darwin-arm64"] })).distribution, null);
+  assert.equal((await load("linux", "x64")).supported, false);
+  assert.equal((await load("win32", "arm64")).supported, false);
 });
 
 async function fixture(context) {
@@ -55,13 +59,14 @@ async function fixture(context) {
   const legacy = join(plugin, "voices");
   await mkdir(legacy, { recursive: true });
   await mkdir(voices, { recursive: true });
-  const task = (action, release = null, progress = () => {}, signal = new AbortController().signal) =>
-    api.manage(root, action, signal, progress, release);
+  const task = (action, progress = () => {}, signal = new AbortController().signal) =>
+    api.manage(root, action, signal, progress);
   return { temp, root, managed, voices, plugin, legacy, task };
 }
 
-async function makePackage(temp) {
-  const source = join(temp, "source");
+async function prepareFixture(source, signal, progress) {
+  progress("checkingFiles", 90);
+  signal.throwIfAborted();
   const paths = ["runtime/bin/python3.13", "cutter/bin/python3.13", "cutter/cut.pyz",
     "bin/ffmpeg", "bin/ffprobe", "bin/node", "bin/espeak-ng", "models/weights", "cache/file"];
   const hashes = {};
@@ -73,41 +78,39 @@ async function makePackage(temp) {
   }
   const checks = join(source, "checksums.json");
   await writeFile(checks, JSON.stringify(hashes));
-  const name = "test.tar.gz";
-  const archive = join(temp, name);
-  execFileSync("/usr/bin/tar", ["-czf", archive, "-C", source, ...await readdir(source)], { env: { COPYFILE_DISABLE: "1" } });
-  return { source: "", version: "fixture", bytes: 4096, checks: await api.sha256(checks),
-    archives: [{ name, bytes: (await readFile(archive)).length, sha256: await api.sha256(archive) }] };
+  await mkdir(join(source, "temp"));
+  await writeFile(join(source, "temp/bytes"), "4096");
 }
 
 test("install, verify, failed repair, repair and uninstall preserve voices", { skip: process.platform !== "darwin" }, async (context) => {
-  const { root, managed, voices, temp, task } = await fixture(context);
-  const archives = join(temp, "local archives");
-  const release = await makePackage(archives);
+  const { root, managed, voices, task } = await fixture(context);
   const voice = join(voices, "голос.mp3");
   await writeFile(voice, "keep");
-  await assert.rejects(task("install", release), { code: "ENOENT" });
+  context.after(() => { delete globalThis.prepareFixture; });
+  const fail = async () => { throw new Error("failed preparation"); };
+  globalThis.prepareFixture = fail;
+  await assert.rejects(task("install"), /failed preparation/);
   assert.equal(api.installation(root), null);
-  await symlink(archives, join(root, "release"), "dir");
-  await task("install", release);
-  assert.equal(api.installation(root).version, "fixture");
-  await task("verify", release);
+  globalThis.prepareFixture = prepareFixture;
+  await task("install");
+  assert.equal(api.installation(root).bytes, 4096);
+  await task("verify");
   const weights = join(managed, "models/weights");
   await writeFile(weights, "corrupt");
-  await assert.rejects(task("verify", release), /изменены/);
-  const broken = { ...release, archives: [{ ...release.archives[0], sha256: "0".repeat(64) }] };
-  await assert.rejects(task("repair", broken), /сумма/);
+  await assert.rejects(task("verify"), /изменены/);
+  globalThis.prepareFixture = fail;
+  await assert.rejects(task("repair"), /failed preparation/);
+  globalThis.prepareFixture = prepareFixture;
   assert.equal(await readFile(weights, "utf8"), "corrupt");
   const controller = new AbortController();
-  await assert.rejects(task("repair", release, () => controller.abort(), controller.signal));
-  assert.deepEqual((await readdir(root)).sort(), ["managed", "release", "voices"]);
-  await task("repair", release);
-  await task("verify", release);
+  await assert.rejects(task("repair", () => controller.abort(), controller.signal));
+  assert.deepEqual((await readdir(root)).sort(), ["managed", "voices"]);
+  await task("repair");
+  await task("verify");
   await task("remove");
   assert.equal(api.installation(root), null);
   assert.equal(await readFile(voice, "utf8"), "keep");
-  assert.deepEqual((await readdir(root)).sort(), ["release", "voices"]);
-  assert.equal(await api.sha256(join(archives, release.archives[0].name)), release.archives[0].sha256);
+  assert.deepEqual((await readdir(root)).sort(), ["voices"]);
 });
 
 test("refuse unmanaged, redirected or ambiguous removal, including concurrent use", async (context) => {

@@ -4,7 +4,7 @@
 
 Компоненты: [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) и [yt_cut](https://github.com/Mister-Iskan/yt_cut).
 
-Целевая платформа этой сборки — macOS Apple Silicon (ARM64). В Obsidian Community Plugins плагин пока не подан.
+Целевые платформы — macOS Apple Silicon (ARM64) и Windows x64. В Obsidian Community Plugins плагин пока не подан.
 
 ## Лицензия
 
@@ -17,107 +17,25 @@
 1. Скачайте из релиза только `main.js`, `manifest.json`, `styles.css`.
 2. Поместите их в `.obsidian/plugins/voxtream3-tts/` своего хранилища.
 3. Перезапустите Obsidian, разрешите сторонние плагины и включите VoXtream3.
-4. В настройках плагина нажмите **Установить**. Веса вручную скачивать не нужно.
+4. При первом запуске подтвердите **Установить**. Если закрыли окно, повторите установку в настройках VoXtream3. До подтверждения плагин ничего не скачивает. Если уже установлено управляемое окружение или выбран свой Python, предложение не появляется.
 
-В настройках VoXtream3 нажмите **Установить** один раз на этом компьютере. Плагин выбирает пакет по ОС и архитектуре Obsidian. В окружение входят Python 3.13, модель, TTS, eSpeak NG, YouTube-каттер, FFmpeg, ffprobe и Node.js. На Mac с Apple Silicon для распаковки нужно около 7 ГБ свободного места, после установки — 4,41 ГБ плюс рабочие кэши. Первое чтение после распаковки может занять несколько минут.
+На macOS ARM64 и Windows x64 плагин собирает окружение на этом компьютере, не меняя системные Python и PATH. Нужны интернет, системные `curl` и `tar`, несколько ГБ трафика и 10 ГБ свободного места для установки. Установка на Windows ещё не проверена на устройстве. На других платформах можно указать **Свой Python**.
 
-Windows x64: сборщик подготовлен, нативная проверка перед выпуском ещё нужна. Если подходящего пакета в сборке нет, доступен **Свой Python**. Пакеты других платформ не скачиваются.
-
-Включение плагина само не загружает код и не переустанавливает удалённое окружение. В локальной сборке архивы берутся из каталога сборки, в сетевой — по HTTPS с указанного при сборке сервера. Проверяются SHA-256 архивов и распакованных файлов. Синтез работает локально, каттер обращается к YouTube по запросу.
+Плагин получает из GitHub закреплённые версии `uv`, отдельного Python 3.13, обоих Python-проектов, llama.cpp и eSpeak NG. Зависимости и утилиты загружаются из PyPI, conda-forge и npm. Словари и модели — из NLTK, Hugging Face и источников языковых модулей. Контрольные суммы исходников, Python и утилит проверяются до запуска. Временная копия заменяет рабочую только после подготовки моделей и проверки инструментов. Установку можно отменить. Синтез работает локально, каттер обращается к YouTube по запросу.
 
 - `~/Library/Application Support/VoXtream3/managed` — одно окружение для всех хранилищ текущего пользователя. Ни веса, ни рабочие файлы не попадают в vault.
 - На Windows соответствующие папки — `%LOCALAPPDATA%\VoXtream3\managed` и `%LOCALAPPDATA%\VoXtream3\voices`.
 - `~/Library/Application Support/VoXtream3/voices` — общая папка MP3. Если голос остался в старой папке плагина, нажмите **Перенести**. Перед удалением оригиналов проверяются копии. При конфликте разных файлов с одинаковым именем исходники остаются на месте.
-- **Проверить** сверяет файлы пакета и запуск инструментов. **Восстановить** сначала готовит новую копию и проверяет её, затем заменяет прежнюю. Завершите озвучку и сохранение голосов в других хранилищах.
+- **Проверить** сверяет файлы с локальным списком контрольных сумм и проверяет запуск инструментов. **Восстановить** сначала готовит новую копию и проверяет её, затем заменяет прежнюю. Завершите озвучку и сохранение голосов в других хранилищах.
 - Для удаления выберите **Удалить… → Да, удалить**. Будет удалён только `managed`, для всех хранилищ. MP3, внешние окружения и общие кэши не затрагиваются. Затем удалите сам плагин в настройках сторонних плагинов Obsidian. Если удалить сначала плагин, файлы вне vault останутся.
 
 ## Сборка и подключение
 
-Сетевая сборка из корня плагина:
+`npm ci` устанавливает зависимости, `npm run build` создаёт `main.js` и файлы плагина в `dist/`. В релизе для Obsidian нужны только `main.js`, `manifest.json` и `styles.css`. Архивы окружения и моделей не создаются. Не публикуйте личные настройки, голоса, рабочие каталоги и кэши.
 
-```bash
-VOXTREAM_RELEASE_URL=https://github.com/Mister-Iskan/voxtream_tts_obsidian/releases/download/0.1.0 npm run build
-```
+Для установки без авторизации закреплённые в `src/provision.ts` коммиты обоих Python-репозиториев должны быть публичны. При смене ревизии обновите и SHA-256 списка файлов: отсортируйте относительные пути, для каждого запишите строку `<sha256 содержимого>  <путь>\n` в UTF-8 с двумя пробелами и посчитайте SHA-256 всех строк.
 
-Для установки нужны опубликованные архивы окружения и моделей. Перед выпуском сверьте их контрольные суммы с `SHA256SUMS-0.1.0`.
-
-`npm ci` устанавливает зависимости, `npm run build` создаёт `main.js` в корне и релизные файлы в `dist/`. Для двух платформ положите в `dist/` оба проверенных манифеста: `runtime.json` (macOS ARM64) и `runtime-win32-x64.json` (Windows x64). Версии должны совпадать с `manifest.json`. Для локальной установки нужны архивы рядом; для сетевой установки разместите их в каталоге `VOXTREAM_RELEASE_URL`. Архивы не встраиваются в плагин. Сверяйте файлы по `SHA256SUMS-<version>`; при сетевой сборке архивов в `dist/` может не быть. Не публикуйте `release/`: там могут быть личные материалы.
-
-Можно собрать плагин с одним манифестом или без них. На Obsidian 1.8.7+ внешний интерпретатор подключается через **Свой Python**. Старый путь из синхронизируемого `data.json` не исполняется: укажите его локально заново. Управляемое окружение имеет приоритет.
-
-### macOS ARM64
-
-Для локальной сборки пакета macOS arm64 нужны инструменты разработчика Apple, чистая подготовленная `.venv` Python 3.13 с актуальным `../voxtream_tts_core`, проверенные ресурсы в `../voxtream_tts_core/.runtime`, отдельное окружение Python 3.13 каттера (`CUTTER_ENV`), его свежая сборка в `../yt_cut/dist`, eSpeak NG, FFmpeg, ffprobe и Node.js в PATH.
-
-Сборщик берёт оригинальный архив CPython 3.13.11 из `release/uv-mirror/20260127/cpython-3.13.11+20260127-aarch64-apple-darwin-install_only_stripped.tar.gz` и сверяет SHA-256. Нужен именно исходный архив python-build-standalone, не установленная через uv копия: она содержит пути машины сборки.
-
-Подготовьте в `release/clean-wheels/` три проверенных wheel: `llama-cpp-python`, `editdistance` и `MarkupSafe` под CPython 3.13 ARM64 из версий в `constraints/macos-arm64-py313.txt`. Сборку из исходников запускайте вне домашней папки, без старого кэша компиляции. Например, в отдельной оболочке с установленными инструментами сборки:
-
-```bash
-export TMPDIR="$(mktemp -d /private/tmp/voxtream-build.XXXXXXXX)"
-export CFLAGS="-ffile-prefix-map=$TMPDIR=/build -fdebug-prefix-map=$HOME=/home"
-export CXXFLAGS="$CFLAGS"
-./.venv/bin/python -m pip wheel --no-cache-dir --no-deps --no-binary=llama-cpp-python,editdistance,MarkupSafe \
-  -c ../voxtream_tts_core/constraints/macos-arm64-py313.txt -w release/clean-wheels \
-  llama-cpp-python editdistance MarkupSafe
-```
-
-Для повторной упаковки готовых зависимостей сеть не нужна. Из корня плагина:
-
-```bash
-(cd ../voxtream_tts_core && .venv/bin/python build_release.py)
-npm run pack:runtime
-npm run test:runtime
-npm run build
-OBSIDIAN_PLUGIN_DIR="/путь/к/vault/.obsidian/plugins/voxtream3-tts" npm run sync
-```
-
-Перезагрузите плагин. Синхронизация переносит только файлы плагина. Для локальной установки и восстановления архивы читаются из `~/Library/Application Support/VoXtream3/release`. Только при новой установке на Mac создайте ссылку на `dist/`. Старую связь с `release/` не меняйте без синхронизации:
-
-```bash
-mkdir -p "$HOME/Library/Application Support/VoXtream3"
-ln -s "$PWD/dist" "$HOME/Library/Application Support/VoXtream3/release"
-```
-
-Ссылка остаётся вне хранилища и не удаляется вместе с окружением. Путь к проекту не записывается в `main.js`. Для сетевой сборки задайте `VOXTREAM_RELEASE_URL` — публичный HTTPS-каталог архивов без учётных данных, параметров и фрагмента. URL и хеши видны в JavaScript. Перед публикацией проверьте содержимое пакета, разрешения на распространение, лицензии, подписи и требования каталога. Не публикуйте автоматически содержимое окружений разработчика.
-
-### Windows x64
-
-Только для сборщика, не для пользователей плагина. Используйте чистые рабочие копии трёх проектов в соседних папках на Windows x64, короткий путь, Node.js 24, `uv`, MSVC C++ и CMake. В `release/windows-tools/` нужны проверенные x64-версии `ffmpeg.exe`, `ffprobe.exe`, `node.exe`, `espeak-ng.exe`, `libespeak-ng.dll`, их DLL и папка `espeak-ng-data`. Не копируйте туда системные каталоги. Для установки плагину нужны системные `tar.exe` и, при загрузке по HTTPS, `curl.exe`.
-
-Из каталога плагина в PowerShell, останавливаясь при ошибке любой команды:
-
-```powershell
-npm ci
-uv python install --no-bin --no-registry --install-dir "$PWD\release\standalone" 3.13.11
-$python = ".\release\standalone\cpython-3.13.11-windows-x86_64-none\python.exe"
-& $python -m venv .venv
-& $python -m venv ..\yt_cut\.venv
-$tts = ".\.venv\Scripts\python.exe"
-$cut = "..\yt_cut\.venv\Scripts\python.exe"
-& $tts -m pip install -c ..\voxtream_tts_core\constraints\windows-x64-py313.txt ..\voxtream_tts_core
-& $tts -m pip install "setuptools>=77.0.3,<81"
-& $tts ..\voxtream_tts_core\build_release.py
-& $cut -m pip install -r ..\yt_cut\requirements.txt
-& $cut ..\yt_cut\build_release.py
-
-$assets = "$(Resolve-Path ..\voxtream_tts_core)\.runtime"
-$env:HF_HOME = "$assets\huggingface"
-$env:HF_HUB_CACHE = "$env:HF_HOME\hub"
-$env:XDG_CACHE_HOME = "$assets\cache"
-$env:PYTHAINLP_DATA = "$assets\pythainlp-data"
-$env:NLTK_DATA = "$assets\nltk_data"
-$env:ESPEAK_DATA_PATH = "$PWD\release\windows-tools"
-$env:ESPEAK_LIBRARY = "$env:ESPEAK_DATA_PATH\libespeak-ng.dll"
-$env:PATH = "$env:ESPEAK_DATA_PATH;$env:PATH"
-& $tts -X utf8 -m nltk.downloader -d $env:NLTK_DATA averaged_perceptron_tagger cmudict
-& $tts -X utf8 -m tts_core --prepare
-npm run pack:windows
-npm run test:runtime
-npm run build
-```
-
-`npm run test:runtime` устанавливает локальные архивы в отдельную временную папку, проверяет контрольные суммы и запуск программ, получает PCM для английского, русского и иврита, удаляет окружение и проверяет сохранность тестового голоса. Для локальной установки из Obsidian скопируйте два архива своей платформы в `%LOCALAPPDATA%\VoXtream3\release`. Не публикуйте пакет без нативного прогона.
+В Obsidian 1.8.7+ внешний интерпретатор подключается через **Свой Python**. Старый путь из синхронизируемого `data.json` не исполняется: укажите его локально заново. Управляемое окружение имеет приоритет.
 
 ## Использование
 
@@ -150,7 +68,7 @@ Obsidian извлекает выделение → отправляет исхо
 
 Языковые модули входят в локальное окружение и подключаются по языку озвучки при загрузке модели или первом чтении. Например, для иврита используется Renikud, для арабского — CATT, для тайского — PyThaiNLP и ThaiG2P, для русского — RUAccent. Отдельно скачивать их в Obsidian не нужно.
 
-Перед упаковкой проверяется наличие языковых модулей, словарей и моделей. Для выборочной подготовки во внешнем Python укажите коды нужных языков в том же окружении Python.
+При установке ядро подготавливает модели и проверяет синтез для поддерживаемых языков. Для выборочной подготовки во внешнем Python укажите коды нужных языков в том же окружении Python.
 
 ```sh
 ./.venv/bin/python -m tts_core --prepare --language ar --language he --language th
@@ -167,8 +85,6 @@ Obsidian извлекает выделение → отправляет исхо
 - Параметр запроса `speakingRate` необязателен и по умолчанию равен 4 слогам/с. При ускорении плеер сокращает PCM-пакеты методом WSOLA. При 1× плеер передаёт их Web Audio без изменений.
 
 ## Проверки
-
-Команда `python3.13 -m unittest discover -s tests -p 'test_pack_runtime.py'` проверяет обезличивание архивов. Сборка останавливается при обнаружении путей пользователя, ссылок или запрещённых файлов; в tar не записываются локальные владельцы и расширенные атрибуты. Перед публикацией проверьте содержимое обоих архивов и контрольные суммы. Не публикуйте локальные настройки, токены, личные образцы голоса, кэши, окружения и данные vault.
 
 `npm run build` проверяет типы и собирает плагин. `npm test` проверяет JSONL и планирование PCM, включая паузу, скорость и пропуск. `VOXTREAM3_LIVE=1 npm test` дополнительно прогоняет запросы через настоящую модель. Тесты Python находятся в `voxtream_tts_core`. Из каталога плагина их можно запустить командой `(cd ../voxtream_tts_core && ../voxtream_tts_obsidian/.venv/bin/python -m unittest discover -s tests)`.
 

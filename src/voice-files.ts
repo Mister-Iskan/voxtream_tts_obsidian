@@ -2,7 +2,7 @@ import { constants, FSWatcher, watch } from "fs";
 import { copyFile, lstat, mkdir, readdir, unlink } from "fs/promises";
 import { join } from "path";
 import { checkRoot } from "./device";
-import { sha256 } from "./environment";
+import { sha256 } from "./install-process";
 import { UiError } from "./messages";
 import { isRecord, isVoiceFileName } from "./types";
 
