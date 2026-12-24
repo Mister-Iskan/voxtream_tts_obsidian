@@ -73,7 +73,8 @@ test("selects only the native environment and matching interpreter and tools", a
   assert.equal(windows.supported, true);
   assert.equal(python, join("dir", "runtime", "python.exe"));
   assert.equal(cutter.python, join("dir", "cutter", "python.exe"));
-  assert.equal(env.ESPEAK_LIBRARY, join("dir", "bin", "libespeak-ng.dll"));
+  assert.equal(env.ESPEAK_LIBRARY, join("dir", "runtime/Lib/site-packages/espeakng_loader/espeak-ng.dll"));
+  assert.equal(env.ESPEAK_DATA_PATH, "bin");
   assert.equal(windows.systemTool("tar"), join(env.SystemRoot, "System32", "tar.exe"));
   assert.equal(windows.systemTool("curl"), join(env.SystemRoot, "System32", "curl.exe"));
   assert.doesNotMatch(env.PATH, /\/usr\/bin/);

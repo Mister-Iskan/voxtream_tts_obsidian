@@ -21,7 +21,8 @@ function tracePython(context) {
       const frames = [...tail.matchAll(/File ".*[\\/]([\w.-]+\.py)", line (\d+)/g)];
       const location = frames.slice(-4).map(match => match[1] + ":" + match[2]).join(" > ");
       const errors = tail.match(/^[\w.]+(?:Error|Exception):[^\r\n]*/gm) ?? [];
-      const reason = errors.slice(-2).join("; ").replace(/https?:\S+/g, "[URL]").slice(0, 360);
+      const reason = (errors.slice(-2).join("; ") || tail.trim().split(/[\r\n]/).at(-1))
+        .replace(/https?:\S+/g, "[URL]").replaceAll(options.cwd, "[runtime]").slice(0, 360);
       console.error(`::warning::tts_core exit ${code} ${location} ${reason.replaceAll("%", "%25")}`);
     });
     return child;
