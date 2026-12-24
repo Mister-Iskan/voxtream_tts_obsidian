@@ -61,6 +61,7 @@ for line in sys.stdin:
         if text == 'wait':
             continue
         if text == 'exit after start':
+            print("ModuleNotFoundError: No module named 'tts_core' in /private/Example/Private", file=sys.stderr)
             sys.exit(5)
         samples = b'\\x00\\x01' * 8
         if text == 'partial sample':
@@ -208,7 +209,11 @@ test("a startup error or unload before audio never reports a warm model", { time
 test("an unexpected process exit rejects the active request and the next request restarts it", { timeout: 10_000 }, async () => {
   await withBridge(async (bridge, directory) => {
     const handlers = { onStarted() {}, onAudio: (packet) => bridge.consumed(packet.requestId) };
-    await assert.rejects(bridge.speak(input(directory, "bad", "exit after start"), handlers), /завершился.*5/);
+    await assert.rejects(bridge.speak(input(directory, "bad", "exit after start"), handlers), error => {
+      assert.match(error.message, /завершился.*exit 5.*Missing tts_core/);
+      assert.doesNotMatch(error.message, /Example|Private/);
+      return true;
+    });
     assert.equal(bridge.child, null);
     await bridge.speak(input(directory, "next", "Привет"), handlers);
     assert.ok(bridge.child?.pid);

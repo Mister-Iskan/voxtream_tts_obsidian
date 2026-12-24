@@ -2,6 +2,7 @@ import { ChildProcessWithoutNullStreams, spawn } from "child_process";
 import { accessSync, constants, statSync } from "fs";
 import { isAbsolute, join } from "path";
 import { installation, lease, runtimePaths } from "./device";
+import { processFailure, systemCode } from "./diagnostics";
 import { ControlMessage, encodeSpeak, MAX_EVENT_BYTES, parseBridgeEvent, SpeakInput } from "./protocol";
 import { UiError } from "./messages";
 import { AudioQueueItem, MODEL_IDLE_MINUTES, ModelState } from "./types";
@@ -24,6 +25,7 @@ export class TtsBridge {
   private child: ChildProcessWithoutNullStreams | null = null;
   private childKey = "";
   private stdout = "";
+  private stderr = "";
   private active: SpeechSession | null = null;
   private idleTimer: number | null = null;
   private modelState: ModelState = "cold";
@@ -65,6 +67,7 @@ export class TtsBridge {
     const active = this.active;
     if (!active || (id !== undefined && active.id !== id)) return;
     this.writeControl({ action: "cancel", id: active.id });
+    this.stderr = "";
     this.active = null;
     active.reject(new TtsBridgeCanceledError());
     this.scheduleIdle();
@@ -115,17 +118,17 @@ export class TtsBridge {
     child.stdout.on("data", (text: string) => {
       if (this.child === child) this.readEvents(text);
     });
-    child.stderr.resume();
-    const fail = () => {
-      if (this.child === child) this.dispose(new UiError("pythonFailed"));
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      if (this.child === child && this.active) this.stderr = (this.stderr + chunk).slice(-8192);
+    });
+    const fail = (error: Error) => {
+      if (this.child === child) this.dispose(new UiError("pythonFailed", systemCode(error)));
     };
     child.on("error", fail);
     child.stdin.on("error", fail);
     child.on("close", (code, signal) => {
       if (this.child === child) {
-        this.dispose(new Error(
-          `Процесс VoXtream3 завершился (${code ?? signal ?? "без кода"}). Проверьте, установлен ли tts_core в указанном окружении Python.`
-        ));
+        this.dispose(processFailure("processExited", this.stderr, code ?? signal));
       }
     });
     return child;
@@ -154,6 +157,7 @@ export class TtsBridge {
             break;
           case "completed":
           case "error":
+            this.stderr = "";
             this.active = null;
             if (event.event === "completed") active.resolve();
             else active.reject(new Error(event.error));
@@ -193,6 +197,7 @@ export class TtsBridge {
     this.child = null;
     this.childKey = "";
     this.stdout = "";
+    this.stderr = "";
     const active = this.active;
     this.active = null;
     active?.reject(reason);

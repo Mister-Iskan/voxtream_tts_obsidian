@@ -2,7 +2,9 @@ import { readdirSync } from "fs";
 import { Modal, Notice, requireApiVersion, Setting } from "obsidian";
 import { join } from "path";
 import { installation } from "./device";
+import { systemCode } from "./diagnostics";
 import { manage, requiredGB, supported, Task } from "./environment";
+import { showIssueReport } from "./issue-report";
 import type VoXtreamTtsPlugin from "./main";
 import { Label, UiError } from "./messages";
 import { isVoiceFileName } from "./types";
@@ -14,6 +16,7 @@ export class EnvironmentPanel {
   private task?: Task | "migrate";
   private progress?: { label: Label; percent: number };
   private result?: Label | Error;
+  private failureReport?: string;
   private confirm = false;
   private modal?: Modal;
   private modalBody?: HTMLElement;
@@ -91,6 +94,7 @@ export class EnvironmentPanel {
     const { ui } = this.plugin;
     if (!this.operation) {
       if (this.result) body.createEl("p", { text: ui.format(this.result), attr: { role: "status" } });
+      if (this.failureReport) showIssueReport(body, ui, this.failureReport);
       new Setting(body).addButton((button) => button.setButtonText("OK").onClick(() => this.modal?.close()));
       return;
     }
@@ -135,6 +139,7 @@ export class EnvironmentPanel {
       installed = installation(root);
     } catch (error) {
       row.setDesc(error instanceof Error && !("code" in error) ? ui.format(error) : strings.checkFolder);
+      if (this.failureReport) showIssueReport(container, ui, this.failureReport);
       return;
     }
     if (this.confirm && installed) {
@@ -168,6 +173,7 @@ export class EnvironmentPanel {
       row.setDesc(strings.unsupported);
     }
     if (this.result) container.createEl("p", { cls: "setting-item-description", text: ui.format(this.result), attr: { role: "status" } });
+    if (this.failureReport) showIssueReport(container, ui, this.failureReport);
     const pluginDirectory = this.plugin.getPluginDirectory();
     if (pluginDirectory && this.hasLegacyVoices(pluginDirectory)) {
       new Setting(container).setName(strings.oldVoices)
@@ -206,6 +212,7 @@ export class EnvironmentPanel {
     this.task = task;
     const operation = this.operation = new AbortController();
     this.progress = undefined;
+    this.failureReport = undefined;
     try {
       if (task === "install" || task === "repair") this.showProgress();
       this.render();
@@ -227,8 +234,11 @@ export class EnvironmentPanel {
           : task === "verify" ? "verified" : "ready";
       }
     } catch (error) {
-      this.result = operation.signal.aborted ? "cancelled"
-        : error instanceof Error && !("code" in error) ? error : "checkPackage";
+      if (operation.signal.aborted) this.result = "cancelled";
+      else {
+        this.result = error instanceof UiError ? error : new UiError("checkPackage", systemCode(error));
+        this.failureReport = this.plugin.recordFailure(task, error, this.progress);
+      }
     } finally {
       this.plugin.maintaining = false;
       this.operation = undefined;

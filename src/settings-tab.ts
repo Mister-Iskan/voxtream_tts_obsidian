@@ -5,6 +5,7 @@ import { installation, lease, runtimePaths } from "./device";
 import { EnvironmentPanel } from "./environment-panel";
 import { supported } from "./environment";
 import { interfaceNames } from "./i18n";
+import { showIssueReport } from "./issue-report";
 import { isLanguageCode } from "./languages";
 import type VoXtreamTtsPlugin from "./main";
 import { Label, UiError } from "./messages";
@@ -39,6 +40,7 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
   private developerOpen = false;
   private renderYoutube?: () => void;
   private renderLogs?: () => void;
+  renderReport?: () => void;
   private readonly environment = new EnvironmentPanel(this.plugin, () => Boolean(this.youtubeSave));
   private youtubeSave: AbortController | null = null;
 
@@ -82,9 +84,12 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
         this.toggle("showSpeakerStatus", strings.showPanel)
       ] },
       { type: "group", items: [
-        { name: strings.developer, aliases: [strings.log], render: row => {
+        { name: strings.developer, aliases: [strings.log, strings.copyReport], render: row => {
           this.addDeveloperSettings(this.block(row));
-          return () => { this.renderLogs = undefined; };
+          return () => {
+            this.renderLogs = undefined;
+            this.renderReport = undefined;
+          };
         } }
       ] }
     ];
@@ -145,6 +150,7 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     this.environment.detach();
     this.renderYoutube = undefined;
     this.renderLogs = undefined;
+    this.renderReport = undefined;
     super.hide();
   }
 
@@ -230,6 +236,12 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
       if (section.open) this.renderLogs?.();
     };
     section.createEl("summary", { text: strings.developer });
+    const report = section.createDiv();
+    this.renderReport = () => {
+      report.empty();
+      if (this.plugin.lastReport) showIssueReport(report, this.plugin.ui, this.plugin.lastReport);
+    };
+    this.renderReport();
     const row = new Setting(section).setName(strings.log)
       .setDesc(strings.logHint);
     const log = section.createEl("pre", {
@@ -286,6 +298,8 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
         return;
       }
       const failure = error instanceof Error && !("code" in error) ? error : new UiError("writeFailed");
+      this.plugin.recordFailure("youtube", error, this.progress && !(this.progress.label instanceof Error)
+        ? { label: this.progress.label, percent: this.progress.percent } : undefined);
       this.updateProgress(failure, 0);
       new Notice(this.plugin.ui.format(failure));
     } finally {

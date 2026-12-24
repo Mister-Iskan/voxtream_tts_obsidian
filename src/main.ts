@@ -1,7 +1,8 @@
 import { remote } from "electron";
-import { App, FileSystemAdapter, getLanguage, MarkdownView, moment, Notice, Plugin } from "obsidian";
+import { apiVersion, App, FileSystemAdapter, getLanguage, MarkdownView, moment, Notice, Plugin } from "obsidian";
 import { resolve } from "path";
 import { checkRoot, deviceRoot } from "./device";
+import { issueReport, modelProblem, Operation, Stage } from "./diagnostics";
 import { interfaceLanguage, systemSpeechLanguage, UiText } from "./i18n";
 import { LanguageCode, LANGUAGES } from "./languages";
 import { PlaybackController } from "./playback-controller";
@@ -35,6 +36,8 @@ export default class VoXtreamTtsPlugin extends Plugin {
   settings: TtsSettings = { ...DEFAULT_SETTINGS };
   deviceDirectory?: string;
   maintaining = false;
+  lastReport = "";
+  private settingsTab?: VoXtreamSettingsTab;
   private requestSequence = 0;
   private warmupId: string | null = null;
   private readonly bridge = new TtsBridge((state) => this.playback.setModelState(state));
@@ -48,7 +51,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
     change: (settings) => void this.updateSettings(settings),
     error: (message) => {
       this.stop();
-      new Notice(this.ui.format(message));
+      this.notifyFailure("playback", message);
     }
   });
 
@@ -73,7 +76,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
     };
     this.playback.attachStatusBar(this.addStatusBarItem());
     this.playback.configure(this.settings, this.ui);
-    const tab = new VoXtreamSettingsTab(this.app, this);
+    const tab = this.settingsTab = new VoXtreamSettingsTab(this.app, this);
     this.addSettingTab(tab);
     this.register(() => tab.dispose());
     this.app.workspace.onLayoutReady(() => tab.offerSetup());
@@ -82,6 +85,22 @@ export default class VoXtreamTtsPlugin extends Plugin {
   onunload(): void {
     this.shutdown();
     this.playback.dispose();
+  }
+
+  recordFailure(operation: Operation, error: unknown, stage?: Stage): string {
+    this.lastReport = issueReport(apiVersion, operation, error, stage);
+    this.settingsTab?.renderReport?.();
+    return this.lastReport;
+  }
+
+  private notifyFailure(operation: "load" | "speak" | "playback", error: unknown): void {
+    this.recordFailure(operation, error);
+    const { strings } = this.ui;
+    const repair = error instanceof Error && modelProblem(error.message) && !this.settings.pythonCommand;
+    const message = repair ? strings.modelFailed + "\n" + strings.environment + " → " + strings.repair
+      : error instanceof Error ? this.ui.format(error)
+      : operation === "load" ? strings.modelFailed : strings.speechFailed;
+    new Notice(message + "\nVoXtream3 TTS → " + strings.developer + " → " + strings.copyReport, 10000);
   }
 
   getPluginDirectory(): string | null {
@@ -145,7 +164,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
       if (this.warmupId === input.id && !this.playback.requestId) new Notice(this.ui.strings.speechReady);
     } catch (error) {
       if (this.warmupId !== input.id || this.playback.requestId || error instanceof TtsBridgeCanceledError) return;
-      new Notice(error instanceof Error ? this.ui.format(error) : this.ui.strings.modelFailed);
+      this.notifyFailure("load", error);
     } finally {
       if (this.warmupId === input.id) this.warmupId = null;
     }
@@ -173,7 +192,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
     } catch (error) {
       if (error instanceof TtsBridgeCanceledError || this.playback.requestId !== id) return;
       this.stop();
-      new Notice(error instanceof Error ? this.ui.format(error) : this.ui.strings.speechFailed);
+      this.notifyFailure("speak", error);
     }
   }
 

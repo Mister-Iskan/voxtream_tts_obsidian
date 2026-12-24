@@ -64,6 +64,7 @@ export function installation(root: string) {
 }
 
 export function runtimePaths(directory: string) {
+  const runtime = join(directory, "runtime");
   const bin = join(directory, "bin");
   const models = join(directory, "models");
   const temp = join(directory, "temp");
@@ -74,6 +75,8 @@ export function runtimePaths(directory: string) {
       SystemRoot: systemRoot, WINDIR: systemRoot, COMSPEC: join(system32, "cmd.exe"),
       PATHEXT: ".COM;.EXE;.BAT;.CMD", USERPROFILE: cache, APPDATA: cache, LOCALAPPDATA: cache
     } : {}),
+    ...(windows && lstatSync(join(runtime, "llama.dll"), { throwIfNoEntry: false })?.isFile()
+      ? { LLAMA_CPP_LIB_PATH: runtime, MTMD_CPP_LIB: runtime } : {}),
     PATH: (windows ? [bin, system32, systemRoot] : [bin, "/usr/bin", "/bin"]).join(delimiter),
     HOME: cache, TMPDIR: temp, TMP: temp, TEMP: temp, XDG_CACHE_HOME: cache,
     LANG: "en_US.UTF-8", HF_HOME: join(models, "huggingface"), HF_HUB_CACHE: join(models, "huggingface", "hub"),
@@ -84,7 +87,7 @@ export function runtimePaths(directory: string) {
     ESPEAK_DATA_PATH: windows ? "bin" : bin
   };
   return {
-    python: join(directory, "runtime", interpreter), env,
+    python: join(runtime, interpreter), env,
     cutter: { python: join(directory, "cutter", interpreter), archive: join(directory, "cutter/cut.pyz"),
       path: env.PATH, env }
   };

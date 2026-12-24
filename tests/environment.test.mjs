@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
@@ -10,7 +10,7 @@ async function loadEnvironment(define = {}, plugins = []) {
   const bundle = await build({
     define: { window: "globalThis", ...define }, plugins, loader: { ".py": "text" },
     stdin: {
-      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export { download } from "./install-process";',
+      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export { download, run, setupEnv } from "./install-process";',
       resolveDir: resolve(import.meta.dirname, "../src")
     },
     platform: "node", format: "esm", bundle: true, write: false
@@ -38,10 +38,12 @@ test("resumes a partial download, falls back to a fresh copy and still checks th
       builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
         contents: `
           import { EventEmitter } from "node:events";
+          import { PassThrough } from "node:stream";
           import { writeFileSync } from "node:fs";
           let attempt = 0;
           export function spawn(program, args) {
             const process = new EventEmitter();
+            process.stderr = new PassThrough();
             const resume = args.includes("--continue-at");
             const file = args[args.indexOf("-o") + 1];
             const code = [28, 33, 0, 28, 0][attempt++];
@@ -58,6 +60,21 @@ test("resumes a partial download, falls back to a fresh copy and still checks th
   await fetch("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   await assert.rejects(fetch("0".repeat(64)), error => error.label === "checksumFailed");
   assert.equal(await readFile(file, "utf8"), "abc");
+});
+
+test("failed downloads keep HTTP and exit codes but discard URLs, paths and raw stderr", async context => {
+  const { temp } = await fixture(context);
+  const script = [
+    'process.stderr.write("x".repeat(20000) + "\\n")',
+    'process.stderr.write("HfHubHTTPError: 403 Client Error: https://example.invalid/?token=hidden /private/voice.mp3\\n")',
+    'process.exitCode = 22'
+  ].join(";");
+  await assert.rejects(api.run(process.execPath, ["-e", script], temp, context.signal, "downloadFailed"), error => {
+    assert.equal(error.label, "downloadFailed");
+    assert.equal(error.detail, "exit 22 · HfHubHTTPError · HTTP 403");
+    assert.doesNotMatch(error.message, /example|hidden|voice|https|token/);
+    return true;
+  });
 });
 
 test("selects only the native environment and matching interpreter and tools", async () => {
@@ -80,6 +97,22 @@ test("selects only the native environment and matching interpreter and tools", a
   assert.doesNotMatch(env.PATH, /\/usr\/bin/);
   assert.equal((await load("linux", "x64")).supported, false);
   assert.equal((await load("win32", "arm64")).supported, false);
+});
+
+test("Windows uses the CPU libraries before and after moving the runtime, without breaking older installs", async (context) => {
+  const { root, managed } = await fixture(context);
+  const stage = join(root, ".install-test");
+  const windows = await loadEnvironment({ "process.platform": '"win32"', "process.arch": '"x64"' });
+  const mac = await loadEnvironment({ "process.platform": '"darwin"', "process.arch": '"arm64"' });
+  await mkdir(join(stage, "runtime"), { recursive: true });
+  assert.equal(windows.runtimePaths(stage).env.LLAMA_CPP_LIB_PATH, undefined);
+  await writeFile(join(stage, "runtime", "llama.dll"), "");
+  assert.equal(windows.setupEnv(stage).LLAMA_CPP_LIB_PATH, join(stage, "runtime"));
+  await rename(stage, managed);
+  const { env } = windows.runtimePaths(managed);
+  assert.equal(env.LLAMA_CPP_LIB_PATH, join(managed, "runtime"));
+  assert.equal(env.MTMD_CPP_LIB, env.LLAMA_CPP_LIB_PATH);
+  assert.equal(mac.runtimePaths(managed).env.LLAMA_CPP_LIB_PATH, undefined);
 });
 
 async function fixture(context) {

@@ -17,6 +17,8 @@ const bundled = await build({
       export { interfaceLanguage, interfaceNames, systemSpeechLanguage, UiText } from "./i18n";
       export { translations } from "./locales";
       export { UiError } from "./messages";
+      export { showIssueReport } from "./issue-report";
+      export { processFailure } from "./diagnostics";
       export { readSettings } from "./types";
       export { FileSystemAdapter, Notice } from "obsidian";
     `,
@@ -34,13 +36,23 @@ const bundled = await build({
       builder.onLoad({ filter: /.*/, namespace: "obsidian-fixture" }, () => ({
         contents: `
           export class Plugin {}
+          export const apiVersion = "1.16.2";
           export function getLanguage() { return "ru"; }
           export function requireApiVersion() { return !globalThis.legacySettings; }
           export const moment = { locale: () => "en" };
           export class PluginSettingTab {}
           export class Modal {}
           export class Setting {
-            constructor(container) { container.rows.push(this); }
+            constructor(container) { this.nameEl = container; container.rows.push(this); }
+            addButton(setup) {
+              const button = {
+                setButtonText(text) { this.text = text; return this; },
+                onClick(action) { this.click = action; return this; }
+              };
+              setup(button);
+              this.button = button;
+              return this;
+            }
             setName(name) { this.name = name; return this; }
             setDesc(desc) { this.desc = desc; return this; }
             setHeading() { this.heading = true; return this; }
@@ -59,7 +71,7 @@ const bundled = await build({
 });
 const source = Buffer.from(bundled.outputFiles[0].text).toString("base64");
 const { Plugin, VoXtreamSettingsTab, FileSystemAdapter, LANGUAGES, Notice, TtsBridgeCanceledError, getSelectedText, readSettings,
-  interfaceLanguage, interfaceNames, systemSpeechLanguage, UiText, UiError, translations }
+  interfaceLanguage, interfaceNames, systemSpeechLanguage, UiText, UiError, translations, showIssueReport, processFailure }
   = await import(`data:text/javascript;base64,${source}`);
 
 function workspace(markdown) {
@@ -125,6 +137,73 @@ test("all speech languages ship complete offline UI dictionaries with intact pla
     assert.equal(ui.format(new UiError("invalidDuration")), ui.strings.invalidDuration);
     assert.equal(ui.format(new Error("FFmpeg")), "FFmpeg");
   }
+});
+
+test("the model loading notice points to the last safe report and cancellation preserves it", async () => {
+  const plugin = createPlugin();
+  plugin.bridge.speak = async () => {
+    throw new Error("VoXtream3 weights are missing. /private/Example/Secret.mp3?token=hidden");
+  };
+  await plugin.warmDictor();
+  assert.match(Notice.messages.at(-1), /Разработчикам → Скопировать отчёт об ошибке/);
+  assert.ok(Notice.messages.at(-1).includes(plugin.ui.strings.repair));
+  assert.doesNotMatch(Notice.messages.at(-1), /Example|Secret|token|hidden/);
+  const report = plugin.lastReport;
+  assert.match(report, /Obsidian 1\.16\.2/);
+  assert.match(report, /Operation: load/);
+  assert.match(report, /Missing model weights/);
+  assert.doesNotMatch(report, /Example|Secret|token|hidden|Выделенный текст/);
+  plugin.bridge.speak = async () => { throw new TtsBridgeCanceledError(); };
+  await plugin.warmDictor();
+  assert.equal(plugin.lastReport, report);
+});
+
+test("a failed installation shows the exact report before copying; denied access selects it instead", async context => {
+  const plugin = createPlugin();
+  const tab = new VoXtreamSettingsTab(plugin.app, plugin);
+  const fields = {};
+  const body = {
+    rows: [], empty() { this.rows.length = 0; },
+    createEl(tag, props) {
+      return fields[tag] = { props, focus() {}, select() { this.selected = true; } };
+    }
+  };
+  const failure = processFailure({ key: "error", value: "VoXtream3 · --prepare" },
+    'File "C:\\private\\Example\\backend.py", line 137\nOSError: [WinError -1073741795] Windows Error 0xc000001d', 1);
+  plugin.deviceDirectory = "/not-used";
+  tab.environment.showProgress = () => { tab.environment.modalBody = body; };
+  plugin.stopForMaintenance = async () => {
+    tab.environment.progress = { label: { key: "downloadFrom", value: "Hugging Face · VoXtream3 (2/2)" }, percent: 65 };
+    throw failure;
+  };
+  const copied = [];
+  const clipboard = { writeText: async text => { copied.push(text); } };
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: clipboard });
+  context.after(() => { delete navigator.clipboard; });
+  await tab.environment.run("install");
+  const report = fields.textarea.value;
+  assert.equal(report, plugin.lastReport);
+  assert.match(report, /65%.*Hugging Face.*2\/2/);
+  assert.match(report, /--prepare.*exit 1.*0xc000001d.*backend\.py:137/);
+  assert.doesNotMatch(report, /private|Example/);
+  assert.equal(fields.a.props.href, "https://github.com/Mister-Iskan/voxtream_tts_obsidian/issues");
+  assert.deepEqual(copied, []);
+  await body.rows[0].button.click();
+  assert.deepEqual(copied, [report]);
+  assert.equal(body.rows[0].button.text, plugin.ui.strings.copied);
+  clipboard.writeText = async () => { throw new Error("Denied"); };
+  body.empty();
+  showIssueReport(body, plugin.ui, report);
+  await body.rows[0].button.click();
+  assert.equal(fields.textarea.selected, true);
+  assert.equal(fields.textarea.value, report);
+  plugin.stopForMaintenance = async () => {
+    tab.environment.operation.abort();
+    throw failure;
+  };
+  await tab.environment.run("install");
+  assert.equal(tab.environment.failureReport, undefined);
+  assert.equal(plugin.lastReport, report);
 });
 
 test("settings search reflects the selected voice and language without opening the tab", async () => {

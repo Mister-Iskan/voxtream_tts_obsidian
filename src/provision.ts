@@ -76,7 +76,7 @@ async function bootstrap(stage: string, signal: AbortSignal, progress: Progress)
   return uv;
 }
 
-async function installExtensions(stage: string, uv: string, helper: string, signal: AbortSignal) {
+async function installExtensions(stage: string, uv: string, helper: string, signal: AbortSignal, progress: Progress) {
   const { python } = runtimePaths(stage);
   const temp = join(stage, "temp");
   const archives = [];
@@ -88,9 +88,18 @@ async function installExtensions(stage: string, uv: string, helper: string, sign
   await run(uv, ["pip", "install", "--python", python, "--only-binary=:all:", "zstandard==0.25.0"],
     stage, signal, { key: "error", value: "zstandard" });
   await run(python, ["-I", "-B", helper, "extensions", ...archives], stage, signal, "extractFailed");
+  progress({ key: "downloadFrom", value: "GitHub · llama-cpp-python" }, 34);
   const wheel = "llama_cpp_python-0.3.38-py3-none-" + platform.llama + ".whl";
   await download("https://github.com/abetlen/llama-cpp-python/releases/download/v0.3.38/" + wheel,
     join(temp, wheel), platform.llamaHash, stage, signal);
+  if (windows) {
+    progress({ key: "downloadFrom", value: "GitHub · llama.cpp (Windows x64)" }, 36);
+    const archive = join(temp, "llama.zip");
+    await download("https://github.com/ggml-org/llama.cpp/releases/download/b12651/llama-b12651-bin-win-cpu-x64.zip",
+      archive, "b2d794fa7587aba29f654d717ff9b73e31caeabf50a7766692903008bbe0855d", stage, signal);
+    await extract(stage, archive, join(stage, "runtime"), signal, "llama.dll", "mtmd.dll",
+      "ggml.dll", "ggml-base.dll", "ggml-cpu-*.dll", "libomp.dll", "LICENSE-LLVM-OpenMP");
+  }
   return join(temp, wheel);
 }
 
@@ -136,13 +145,17 @@ export async function provision(stage: string, signal: AbortSignal, progress: Pr
       stage, signal, "checksumFailed");
   }
   await prepareNativeTools(stage, uv, python, signal, progress);
-  progress({ key: "downloadFrom", value: "conda-forge · llama.cpp" }, 32);
-  const llama = await installExtensions(stage, uv, helper, signal);
+  progress({ key: "downloadFrom", value: "conda-forge" }, 32);
+  const llama = await installExtensions(stage, uv, helper, signal, progress);
   const core = join("temp", "voxtream_tts_core");
   const constraints = join(core, "constraints", platform.target + "-py313.txt");
   progress({ key: "downloadFrom", value: "PyPI · voxtream_tts_core" }, 38);
   await run(uv, ["pip", "install", "--python", python, "-c", constraints, llama, core],
     stage, signal, { key: "error", value: "uv · voxtream_tts_core" });
+  if (windows) {
+    progress("checkingTools", 52);
+    await run(python, ["-I", "-B", helper, "llama"], stage, signal, { key: "startupFailed", value: "llama.cpp (CPU)" });
+  }
   progress({ key: "downloadFrom", value: "PyPI · yt_cut" }, 55);
   const cut = join(temp, "yt_cut");
   await run(uv, ["pip", "install", "--python", cutter.python, "-r", join(cut, "requirements.txt")],

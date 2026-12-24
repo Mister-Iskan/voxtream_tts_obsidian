@@ -46,6 +46,17 @@ def unpack_extensions(archives: list[str]) -> None:
                         members.extract(member, sys.prefix, filter="data")
 
 
+def check_llama_cpu() -> None:
+    import llama_cpp
+
+    llama_cpp.llama_backend_init()
+    try:
+        if b"CPU" not in llama_cpp.llama_print_system_info():
+            raise RuntimeError("llama.cpp did not load a CPU backend")
+    finally:
+        llama_cpp.llama_backend_free()
+
+
 def record_files(directory: Path) -> None:
     directory = directory.resolve(strict=True)
     hashes = {}
@@ -71,6 +82,8 @@ if __name__ == "__main__":
             unpack_source(Path(archive), Path(destination), expected)
         case ["extensions", *archives]:
             unpack_extensions(archives)
+        case ["llama"]:
+            check_llama_cpu()
         case ["manifest"]:
             record_files(Path.cwd())
         case _:

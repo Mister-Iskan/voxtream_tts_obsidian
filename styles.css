@@ -76,6 +76,14 @@
   transition: width 160ms ease;
 }
 
+textarea.voxtream3-tts-report {
+  width: 100%;
+  min-height: 9em;
+  resize: vertical;
+  font: 12px/1.5 var(--font-monospace);
+  user-select: text;
+}
+
 .voxtream3-tts-developer {
   margin-top: 1.5em;
 }

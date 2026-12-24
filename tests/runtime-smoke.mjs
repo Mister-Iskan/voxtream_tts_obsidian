@@ -11,7 +11,7 @@ import { build } from "esbuild";
 function tracePython(context) {
   const { spawn } = childProcess;
   const hook = context.mock.method(childProcess, "spawn", (program, args, options) => {
-    if (!args.includes("tts_core") && !args.includes("manifest")) return spawn(program, args, options);
+    if (!args.some(arg => ["tts_core", "manifest", "llama"].includes(arg))) return spawn(program, args, options);
     const stdio = options.stdio === "ignore" ? ["ignore", "ignore", "pipe"] : options.stdio;
     const child = spawn(program, ["-X", "faulthandler", ...args], { ...options, stdio });
     let tail = "";

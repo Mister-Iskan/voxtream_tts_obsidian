@@ -68,6 +68,14 @@ Open **For developers → YouTube cutter log** at the bottom of the settings tab
 
 The managed environment includes the cutter. If you use an external Python environment, you also need [youtube-audio-cutter](https://github.com/Mister-Iskan/yt_cut) 0.1.0, FFmpeg with ffprobe, and Node.js. The plugin checks the MP3 duration reported in `durationMs` before adding the voice.
 
+## Reporting an error
+
+If setup fails, click **Copy error report** in the installation window. For model loading, playback, or YouTube errors, open **Settings → VoXtream3 TTS → For developers**. The latest report stays in memory until another error replaces it or the plugin reloads.
+
+If model files are missing or damaged, choose **Local environment → Repair**.
+
+Review the report and paste it into a [GitHub issue](https://github.com/Mister-Iskan/voxtream_tts_obsidian/issues) with the steps to reproduce the problem. Nothing is submitted automatically. The report includes the plugin and Obsidian versions, platform, operation, and available error codes, not your notes, local paths, or download links.
+
 ## How it works
 
 Obsidian sends the original selection to a Python child process as a JSONL command. Python can strip Markdown formatting and join lines before splitting the text into segments. VoXtream3 streams PCM audio as it generates speech. The player uses the Web Audio clock to schedule packets back to back, without waiting for the previous packet to finish.

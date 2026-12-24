@@ -5,6 +5,7 @@ import { lstat, readFile } from "fs/promises";
 import { join, relative, sep } from "path";
 import { pipeline } from "stream/promises";
 import { runtimePaths, systemTool } from "./device";
+import { processFailure, systemCode } from "./diagnostics";
 import { Label, UiError } from "./messages";
 
 async function digest(file: string, signal?: AbortSignal, npm = false): Promise<string> {
@@ -37,7 +38,11 @@ export function run(executable: string, args: string[], cwd: string, signal: Abo
   return new Promise((resolve, reject) => {
     const detached = process.platform !== "win32";
     const child = spawn(executable, args, {
-      cwd, env, shell: false, windowsHide: true, detached, stdio: "ignore"
+      cwd, env, shell: false, windowsHide: true, detached, stdio: ["ignore", "ignore", "pipe"]
+    });
+    let stderr = "";
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      stderr = (stderr + chunk).slice(-8192);
     });
     function stop(): void {
       if (!child.pid) return;
@@ -50,14 +55,17 @@ export function run(executable: string, args: string[], cwd: string, signal: Abo
         child.kill();
       }
     }
-    const timer = window.setTimeout(stop, 60 * 60 * 1000);
+    const timer = window.setTimeout(() => {
+      stderr = "Timeout";
+      stop();
+    }, 60 * 60 * 1000);
     signal.addEventListener("abort", stop, { once: true });
-    child.once("error", () => reject(new UiError(message)));
-    child.once("close", (code) => {
+    child.once("error", error => reject(new UiError(message, systemCode(error))));
+    child.once("close", (code, reason) => {
       window.clearTimeout(timer);
       signal.removeEventListener("abort", stop);
       if (code === 0 && !signal.aborted) resolve();
-      else reject(new UiError(message));
+      else reject(processFailure(message, stderr, code ?? reason));
     });
   });
 }
