@@ -13,13 +13,14 @@ function tracePython(context) {
   const hook = context.mock.method(childProcess, "spawn", (program, args, options) => {
     if (!args.includes("tts_core")) return spawn(program, args, options);
     const stdio = options.stdio === "ignore" ? ["ignore", "ignore", "pipe"] : options.stdio;
-    const child = spawn(program, args, { ...options, stdio });
+    const child = spawn(program, ["-X", "faulthandler", ...args], { ...options, stdio });
     let tail = "";
     child.stderr.setEncoding("utf8").on("data", chunk => { tail = (tail + chunk).slice(-8192); });
     child.on("close", code => {
       if (!code) return;
       const frames = [...tail.matchAll(/File ".*[\\/]([\w.-]+\.py)", line (\d+)/g)];
-      const location = frames.slice(-4).map(match => match[1] + ":" + match[2]).join(" > ");
+      const location = (tail.includes("Windows fatal exception") ? frames.slice(0, 6) : frames.slice(-4))
+        .map(match => match[1] + ":" + match[2]).join(" > ");
       const errors = tail.match(/^[\w.]+(?:Error|Exception):[^\r\n]*/gm) ?? [];
       const reason = (errors.slice(-2).join("; ") || tail.trim().split(/[\r\n]/).at(-1))
         .replace(/https?:\S+/g, "[URL]").replaceAll(options.cwd, "[runtime]").slice(0, 360);

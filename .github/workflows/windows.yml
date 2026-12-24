@@ -51,3 +51,14 @@ jobs:
         env:
           VOXTREAM3_LIVE: "1"
         run: npm run test:runtime
+      - name: Identify native Python crashes
+        if: failure()
+        run: |
+          $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -ErrorAction SilentlyContinue
+          foreach ($event in $events) {
+            if ($event.Properties[0].Value -eq 'python.exe') {
+              $module = $event.Properties[3].Value
+              $code = $event.Properties[6].Value
+              Write-Output "::warning::Python crash in $module (exception $code)"
+            }
+          }
