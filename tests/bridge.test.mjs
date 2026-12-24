@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
@@ -91,14 +90,7 @@ async function withBridge(callback, onModelState) {
     await writeFile(join(core, "__init__.py"), "");
     await writeFile(join(core, "__main__.py"), fixture);
     process.env.PYTHONPATH = [modules, previousPythonPath].filter(Boolean).join(delimiter);
-    try {
-      await callback(bridge, directory);
-    } catch (error) {
-      execFileSync(python, ["-X", "utf8", "-P", "-m", "tts_core", "--voices-dir", join(directory, "voices")], {
-        cwd: directory, input: "", timeout: 5000
-      });
-      throw error;
-    }
+    await callback(bridge, directory);
   } finally {
     await bridge.shutdownAndWait();
     if (previousPythonPath === undefined) delete process.env.PYTHONPATH;

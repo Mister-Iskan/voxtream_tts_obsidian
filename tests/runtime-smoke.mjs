@@ -1,13 +1,40 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import childProcess, { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
+function tracePython(context) {
+  const { spawn } = childProcess;
+  const hook = context.mock.method(childProcess, "spawn", (program, args, options) => {
+    if (!args.includes("tts_core")) return spawn(program, args, options);
+    const stdio = options.stdio === "ignore" ? ["ignore", "ignore", "pipe"] : options.stdio;
+    const child = spawn(program, args, { ...options, stdio });
+    let tail = "";
+    child.stderr.setEncoding("utf8").on("data", chunk => { tail = (tail + chunk).slice(-8192); });
+    child.on("close", code => {
+      if (!code) return;
+      const frames = [...tail.matchAll(/File ".*[\\/]([\w.-]+\.py)", line (\d+)/g)];
+      const location = frames.slice(-4).map(match => match[1] + ":" + match[2]).join(" > ");
+      const errors = tail.match(/^[\w.]+(?:Error|Exception):[^\r\n]*/gm) ?? [];
+      const reason = errors.slice(-2).join("; ").replace(/https?:\S+/g, "[URL]").slice(0, 360);
+      console.error(`::warning::tts_core exit ${code} ${location} ${reason.replaceAll("%", "%25")}`);
+    });
+    return child;
+  });
+  syncBuiltinESMExports();
+  context.after(() => {
+    hook.mock.restore();
+    syncBuiltinESMExports();
+  });
+}
+
 test("install, synthesize offline, cut MP3 and uninstall without losing voices", { skip: process.env.VOXTREAM3_LIVE !== "1", timeout: 7_200_000 }, async (context) => {
+  if (process.env.GITHUB_ACTIONS) tracePython(context);
   const project = resolve(import.meta.dirname, "..");
   const root = await mkdtemp(join(tmpdir(), "tts тест "));
   context.after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
