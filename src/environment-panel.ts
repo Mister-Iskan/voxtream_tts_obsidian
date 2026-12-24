@@ -1,7 +1,7 @@
 import { readdirSync } from "fs";
 import { Modal, Notice, requireApiVersion, Setting } from "obsidian";
 import { join } from "path";
-import { installation } from "./device";
+import { cachedBytes, installation } from "./device";
 import { systemCode } from "./diagnostics";
 import { manage, requiredGB, supported, Task } from "./environment";
 import { showIssueReport } from "./issue-report";
@@ -47,7 +47,7 @@ export class EnvironmentPanel {
     return [
       ui.strings.installHint,
       "uv · Python 3.13 · FFmpeg · Node.js · eSpeak NG · VoXtream3 · yt_cut",
-      ui.format({ key: "downloadFrom", value: "GitHub, PyPI, conda-forge, npm, NLTK, Hugging Face" }),
+      ui.format({ key: "downloadFrom", value: "GitHub, PyPI, conda-forge, npm, Hugging Face" }),
       ui.format({ key: "diskSize", value: space })
     ].join("\n");
   }
@@ -135,16 +135,18 @@ export class EnvironmentPanel {
       return;
     }
     let installed;
+    let cached;
     try {
       installed = installation(root);
+      cached = cachedBytes(root);
     } catch (error) {
       row.setDesc(error instanceof Error && !("code" in error) ? ui.format(error) : strings.checkFolder);
       if (this.failureReport) showIssueReport(container, ui, this.failureReport);
       return;
     }
-    if (this.confirm && installed) {
+    if (this.confirm && (installed || cached)) {
       row.setName(strings.confirmRemoval)
-        .setDesc(ui.format({ key: "removalHint", value: size(installed.bytes) }))
+        .setDesc(ui.format({ key: "removalHint", value: size((installed?.bytes ?? 0) + cached) }))
         .addButton((button) => button.setButtonText(strings.cancel).onClick(() => {
           this.confirm = false;
           this.render();
@@ -162,15 +164,17 @@ export class EnvironmentPanel {
         row.addButton((button) => button.setButtonText(strings.verify).onClick(() => this.run("verify")))
           .addButton((button) => button.setButtonText(strings.repair).onClick(() => this.offer("repair")));
       }
-      row.addButton((button) => button.setButtonText(strings.remove).onClick(() => {
-        this.confirm = true;
-        this.render();
-      }));
     } else if (supported) {
       row.setDesc(this.setupDescription())
         .addButton((button) => button.setButtonText(strings.install).setCta().onClick(() => this.offer("install")));
     } else {
       row.setDesc(strings.unsupported);
+    }
+    if (installed || cached) {
+      row.addButton((button) => button.setButtonText(strings.remove).onClick(() => {
+        this.confirm = true;
+        this.render();
+      }));
     }
     if (this.result) container.createEl("p", { cls: "setting-item-description", text: ui.format(this.result), attr: { role: "status" } });
     if (this.failureReport) showIssueReport(container, ui, this.failureReport);
@@ -228,7 +232,7 @@ export class EnvironmentPanel {
           this.progress = { label, percent };
           this.render();
           this.renderProgress();
-        });
+        }, this.plugin.speechLanguage);
         if (task !== "verify") await this.plugin.updateSettings({ pythonCommand: "" });
         this.result = task === "remove" ? "removed"
           : task === "verify" ? "verified" : "ready";

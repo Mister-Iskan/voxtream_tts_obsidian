@@ -9,7 +9,7 @@ import { showIssueReport } from "./issue-report";
 import { isLanguageCode } from "./languages";
 import type VoXtreamTtsPlugin from "./main";
 import { Label, UiError } from "./messages";
-import { isVoiceFileName, MODEL_IDLE_MINUTES, PLAYBACK_RATE, SPEAKING_RATE } from "./types";
+import { IDLE_MINUTES, isVoiceFileName, PLAYBACK_RATE, SPEAKING_RATE } from "./types";
 import { ensureVoiceDirectory, observeVoiceFiles } from "./voice-files";
 import { saveYoutubeVoice } from "./youtube-voice";
 
@@ -54,9 +54,20 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     const { strings } = ui;
     const directory = plugin.deviceDirectory;
     const voices = directory ? join(directory, "voices") : null;
+    const idleLabel = (value: number) => ui.format({ key: "idleTimeout", value });
+    const minutes = new Intl.NumberFormat(ui.locale, { style: "unit", unit: "minute" });
     const narrator: SettingsRow[] = [
-      this.toggle("dictorEnabled", strings.enableNarrator,
-        strings.narratorHint + " " + ui.format({ key: "idleTimeout", value: MODEL_IDLE_MINUTES })),
+      this.toggle("dictorEnabled", strings.enableNarrator, strings.narratorHint),
+      { name: idleLabel(plugin.settings.idleMinutes), render: row => {
+        row.addDropdown(dropdown => {
+          for (const value of IDLE_MINUTES) dropdown.addOption(String(value), minutes.format(value));
+          dropdown.setValue(String(plugin.settings.idleMinutes)).onChange(value => {
+            const idleMinutes = Number(value);
+            row.setName(idleLabel(idleMinutes));
+            return plugin.updateSettings({ idleMinutes });
+          });
+        });
+      } },
       { name: strings.textLanguage, render: row => this.languageSetting(row, "language", strings.textLanguage) },
       { name: strings.voice, desc: strings.voiceHint, render: row => this.voiceSetting(row, voices) }
     ];

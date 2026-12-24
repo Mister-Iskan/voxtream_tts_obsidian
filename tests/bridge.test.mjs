@@ -191,6 +191,23 @@ test("reuses the warm model and restarts the five-minute idle timer after each r
   }, (state) => states.push(state));
 });
 
+test("a longer idle timeout applies to an already loaded model", { timeout: 10_000 }, async context => {
+  await withBridge(async (bridge, directory) => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    await bridge.speak(input(directory, "idle", "Привет"), {
+      onStarted() {}, onAudio: packet => bridge.consumed(packet.requestId)
+    });
+    const child = bridge.child;
+    bridge.setIdleMinutes(30);
+    context.mock.timers.tick(30 * 60_000 - 1);
+    assert.equal(bridge.child, child);
+    const closed = once(child, "close");
+    context.mock.timers.tick(1);
+    assert.equal(bridge.child, null);
+    await closed;
+  });
+});
+
 test("a startup error or unload before audio never reports a warm model", { timeout: 10_000 }, async () => {
   const states = [];
   await withBridge(async (bridge, directory) => {

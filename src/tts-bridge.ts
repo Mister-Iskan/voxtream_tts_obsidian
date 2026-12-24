@@ -5,7 +5,7 @@ import { installation, lease, runtimePaths } from "./device";
 import { processFailure, systemCode } from "./diagnostics";
 import { ControlMessage, encodeSpeak, MAX_EVENT_BYTES, parseBridgeEvent, SpeakInput } from "./protocol";
 import { UiError } from "./messages";
-import { AudioQueueItem, MODEL_IDLE_MINUTES, ModelState } from "./types";
+import { AudioQueueItem, DEFAULT_SETTINGS, ModelState } from "./types";
 
 interface SpeakHandlers {
   onStarted: (totalSentences: number) => void;
@@ -28,6 +28,7 @@ export class TtsBridge {
   private stderr = "";
   private active: SpeechSession | null = null;
   private idleTimer: number | null = null;
+  private idleMinutes = DEFAULT_SETTINGS.idleMinutes;
   private modelState: ModelState = "cold";
   private readonly closing = new Set<Promise<void>>();
 
@@ -178,6 +179,11 @@ export class TtsBridge {
     }
   }
 
+  setIdleMinutes(minutes: number): void {
+    this.idleMinutes = minutes;
+    if (this.idleTimer !== null) this.scheduleIdle();
+  }
+
   private clearIdleTimer(): void {
     if (this.idleTimer !== null) window.clearTimeout(this.idleTimer);
     this.idleTimer = null;
@@ -187,7 +193,7 @@ export class TtsBridge {
     this.clearIdleTimer();
     if (this.child && !this.active) {
       if (this.modelState === "warming") this.setModelState("interrupted");
-      this.idleTimer = window.setTimeout(() => this.shutdown(), MODEL_IDLE_MINUTES * 60_000);
+      this.idleTimer = window.setTimeout(() => this.shutdown(), this.idleMinutes * 60_000);
     }
   }
 

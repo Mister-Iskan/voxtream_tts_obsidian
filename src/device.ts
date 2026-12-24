@@ -24,6 +24,23 @@ export function dataHome(): string {
 export const deviceRoot = join(dataHome(), "VoXtream3");
 export const owner = "voxtream3-tts/managed-v1";
 
+export function modelCache(root: string): string {
+  const directory = join(root, ".model-cache-v1");
+  const stat = lstatSync(directory, { throwIfNoEntry: false });
+  if (stat && !stat.isDirectory()) throw new UiError("unsafe");
+  return directory;
+}
+
+export function cachedBytes(root: string): number {
+  const directory = modelCache(root);
+  if (!lstatSync(directory, { throwIfNoEntry: false })) return 0;
+  return readdirSync(directory).reduce((total, name) => {
+    const stat = lstatSync(join(directory, name));
+    if (!/^[a-f0-9]{64}$/.test(name) || !stat.isFile()) throw new UiError("unsafe");
+    return total + stat.size;
+  }, 0);
+}
+
 export function checkRoot(root: string, vault?: string): void {
   if (vault) {
     const path = relative(vault, root);

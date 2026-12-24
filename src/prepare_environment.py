@@ -1,5 +1,6 @@
 import hashlib
 import json
+import shutil
 import sys
 import tarfile
 from pathlib import Path
@@ -57,6 +58,27 @@ def check_llama_cpu() -> None:
         llama_cpp.llama_backend_free()
 
 
+def unpack_catt() -> None:
+    with ZipFile("temp/catt.zip") as archive:
+        for name in ("encoder.onnx", "decoder.onnx"):
+            if archive.getinfo(name).file_size > 100 * 1024**2:
+                raise ValueError("CATT model too large")
+            with archive.open(name) as source, (Path("temp") / name).open("xb") as output:
+                shutil.copyfileobj(source, output)
+
+
+def check_speech(language: str) -> None:
+    from threading import Event
+
+    from tts_core import const
+    from tts_core.synthesis.voxtream_bootstrap import create_voxtream_wrapper
+
+    sample = const.LANGUAGES[language]["sample"]
+    engine = create_voxtream_wrapper(language=language, download=False)
+    if not sum(map(len, engine.iter_pcm(sample, language, "male", Event()))):
+        raise RuntimeError("VoXtream3 produced no audio")
+
+
 def record_files(directory: Path) -> None:
     directory = directory.resolve(strict=True)
     hashes = {}
@@ -84,6 +106,10 @@ if __name__ == "__main__":
             unpack_extensions(archives)
         case ["llama"]:
             check_llama_cpu()
+        case ["catt"]:
+            unpack_catt()
+        case ["speech", language]:
+            check_speech(language)
         case ["manifest"]:
             record_files(Path.cwd())
         case _:

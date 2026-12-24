@@ -11,7 +11,7 @@ import { build } from "esbuild";
 function tracePython(context) {
   const { spawn } = childProcess;
   const hook = context.mock.method(childProcess, "spawn", (program, args, options) => {
-    if (!args.some(arg => ["tts_core", "manifest", "llama"].includes(arg))) return spawn(program, args, options);
+    if (!args.some(arg => ["tts_core", "manifest", "llama", "speech", "catt"].includes(arg))) return spawn(program, args, options);
     const stdio = options.stdio === "ignore" ? ["ignore", "ignore", "pipe"] : options.stdio;
     const child = spawn(program, ["-X", "faulthandler", ...args], { ...options, stdio });
     let tail = "";
@@ -71,7 +71,9 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
   const packets = [];
   context.signal.addEventListener("abort", () => bridge.shutdown(), { once: true });
   try {
-    for (const language of ["en", "ru", "he"]) {
+    const languages = Object.keys(api.LANGUAGES);
+    assert.equal(languages.length, 80);
+    for (const language of languages) {
       let bytes = 0;
       await bridge.speak({
         id: "smoke-" + language, pluginDirectory: project, deviceDirectory: root, pythonCommand: "",
@@ -79,7 +81,7 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
       }, {
         onStarted() {},
         onAudio(packet) {
-          packets.push(packet);
+          if (language === "en" || language === "ru" || language === "he") packets.push(packet);
           bytes += packet.bytes.length;
           bridge.consumed(packet.requestId);
         }

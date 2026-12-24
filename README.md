@@ -18,7 +18,7 @@ The plugin runs inside Obsidian, not as a standalone app or web server. You can 
 
 **Reading aloud works offline** once the local environment is ready. The plugin sends the selected text to a Python process on your computer. It does not upload your notes, voice samples, or generated speech.
 
-- **Install and Repair.** After you confirm, the plugin downloads several gigabytes and installs the runtime locally. It checks for **10 GB of free space** before starting. GitHub hosts the TTS core, YouTube cutter, Python, uv, and other tools. PyPI, conda-forge, and npm supply dependencies and audio tools. Hugging Face and GitHub supply model weights and language resources, including NLTK data. PyThaiNLP may also contact `pythainlp.org` for Thai language resources.
+- **Install and Repair.** After you confirm, the plugin checks for **10 GB of free space**, downloads several gigabytes and installs the runtime locally. GitHub hosts the TTS core, YouTube cutter, Python, uv, and other tools. PyPI, conda-forge, and npm supply dependencies and audio tools. Hugging Face and GitHub supply model weights and language resources. The MB counter tracks the main model files, including verified files reused from an earlier attempt.
 - **Voice from YouTube.** When you click **Save MP3**, the cutter sends the video ID to YouTube to get the audio stream URL and downloads audio from `googlevideo.com`. It trims and encodes the clip locally. The voice name you enter is used only as a local file name.
 
 ## Files outside the vault
@@ -31,9 +31,10 @@ The plugin stores the runtime and voice samples outside your vault so all vaults
 | Windows | `%LOCALAPPDATA%\VoXtream3\` |
 
 - `managed/` contains Python, the TTS core, the cutter, audio tools, models, dictionaries, caches, and temporary files.
+- `.model-cache-v1/` keeps completed model files if setup fails or is canceled. Setup checks their SHA-256 hashes before reuse and clears the cache after a successful install or repair.
 - `voices/` contains your custom MP3s and saved YouTube clips. The selected file name is saved in the vault’s plugin settings and may sync, but the MP3 itself stays outside the vault.
 
-To free disk space, choose **Settings → VoXtream3 TTS → Local environment → Remove…** before uninstalling the plugin. This removes `managed/` for **all vaults on this device** and keeps `voices/`. Uninstalling the plugin in Obsidian alone does not delete either folder.
+To free disk space, choose **Settings → VoXtream3 TTS → Local environment → Remove…** before uninstalling the plugin. This removes the runtime and model cache for **all vaults on this device** and keeps `voices/`. Uninstalling the plugin in Obsidian alone leaves these folders on disk.
 
 ## License
 
@@ -52,7 +53,7 @@ Select text in a Markdown note or a PDF with a text layer in the main Obsidian w
 
 Opening Obsidian does not load the model. When you manually enable the narrator, the plugin loads the model in the background using the selected language and voice. It does not play the test phrase. You can start reading before loading finishes. The plugin reuses the same Python process unless the environment path changes.
 
-The panel shows **Model loaded** once the first audio packet arrives. Pausing or stopping playback keeps the model in memory. The plugin unloads it after five minutes of inactivity.
+The panel shows **Model loaded** once the first audio packet arrives. Pausing or stopping playback keeps the model in memory. Under **Narrator**, choose how long it stays loaded when idle: 5 (default), 10, 15, 30, or 60 minutes.
 
 Click **⏻ Unload model** to stop reading and free memory without disabling the narrator. Select some text and press **▶** to reload the model and start reading. Disabling the narrator also unloads the model and hides the panel.
 
@@ -91,7 +92,7 @@ The plugin offers two independent settings for the 80 languages supported by VoX
 
 The local environment includes language-specific modules such as Renikud for Hebrew, CATT for Arabic, PyThaiNLP and ThaiG2P for Thai, and RUAccent for Russian. They load as needed when the model starts or when you first read in that language. No separate downloads in Obsidian are required.
 
-During setup, the core prepares the models and checks speech synthesis for the supported languages. To prepare only specific languages in an external Python environment, run the following command in that environment with the language codes you need:
+Setup downloads resources for all supported languages but tests offline speech only in the selected text language. To prepare specific languages in an external Python environment, run the following command there with the language codes you need:
 
 ```sh
 ./.venv/bin/python -m tts_core --prepare --language ar --language he --language th
@@ -105,7 +106,7 @@ The plugin sends `speak`, `consumed`, `skip`, and `cancel` commands over `stdin`
 - `completed` marks the end of synthesis, not playback. The player finishes playing any queued packets.
 - Python allows up to three unacknowledged packets. The player acknowledges a packet only after playing or discarding it, so the buffer does not grow while paused.
 
-The plugin shuts down the idle Python process five minutes after synthesis finishes or is canceled. There are no HTTP endpoints or temporary WAV files. The speaker encoder does not use Torch Hub.
+The idle timer starts when synthesis finishes or is canceled. There are no HTTP endpoints or temporary WAV files. The speaker encoder does not use Torch Hub.
 
 ### PCM packets
 

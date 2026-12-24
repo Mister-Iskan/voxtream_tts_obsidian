@@ -1,8 +1,10 @@
 import { chmod, mkdir, rename, rm, writeFile } from "fs/promises";
 import { basename, join } from "path";
 import { runtimePaths } from "./device";
-import { download, extract, fetchFile, run, setupEnv } from "./install-process";
+import { download, extract, fetchFile, run } from "./install-process";
+import type { LanguageCode } from "./languages";
 import type { Label } from "./messages";
+import { prepareWeights } from "./model-files";
 import { prepareNativeTools } from "./native-tools";
 import prepare from "./prepare_environment.py";
 
@@ -39,12 +41,6 @@ const platform = windows ? {
 const sources = [
   ["voxtream_tts_core", "96bfd7b8d4dd70f9b90101d8d981f1d94905a624", "318b15c026ea84d538cdecf52dd2b2308d24e1060397ca6deed01f514fedc7ff"],
   ["yt_cut", "e9e0de1aaedc965e8165a051643292d1a8a9e5f0", "6c6c9876c03822098ecb615148c42360c815c620907330f69d8f5552db7c7ce1"]
-];
-
-const dictionaries = [
-  ["corpora/cmudict", "d07cca47fd72ad32ea9d8ad1219f85301eeaf4568f8b6b73747506a71fb5afd6"],
-  ["taggers/averaged_perceptron_tagger", "e1f13cf2532daadfd6f3bc481a49859f0b8ea6432ccdcd83e6a49a5f19008de9"],
-  ["taggers/averaged_perceptron_tagger_eng", "6025f530624335c67d6547d44757b357b4e79bae030a0383e9887a92c1718f0b"]
 ];
 
 type Progress = (message: Label, percent: number) => void;
@@ -103,32 +99,15 @@ async function installExtensions(stage: string, uv: string, helper: string, sign
   return join(temp, wheel);
 }
 
-async function prepareModels(stage: string, signal: AbortSignal, progress: Progress) {
+async function prepareModels(stage: string, signal: AbortSignal, progress: Progress, language: LanguageCode) {
   const { python, env } = runtimePaths(stage);
-  progress({ key: "downloadFrom", value: "NLTK" }, 60);
-  for (const [name, hash] of dictionaries) {
-    const directory = join(env.NLTK_DATA, name.split("/")[0]);
-    const file = join(env.NLTK_DATA, name + ".zip");
-    await mkdir(directory, { recursive: true });
-    await download("https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/" + name + ".zip",
-      file, hash, stage, signal);
-    await extract(stage, file, directory, signal);
-  }
-  const cert = join(stage, "runtime", windows ? "Lib" : "lib/python3.13", "site-packages/certifi/cacert.pem");
-  const runPreparation = () => run(python, ["-I", "-B", "-X", "utf8", "-m", "tts_core", "--prepare"],
-    stage, signal, { key: "error", value: "VoXtream3 · --prepare" },
-    { ...setupEnv(stage), SSL_CERT_FILE: cert, DISABLE_SAFETENSORS_CONVERSION: "true" });
-  progress({ key: "downloadFrom", value: "Hugging Face · VoXtream3" }, 65);
-  try {
-    await runPreparation();
-  } catch {
-    signal.throwIfAborted();
-    progress({ key: "downloadFrom", value: "Hugging Face · VoXtream3 (2/2)" }, 65);
-    await runPreparation();
-  }
+  await prepareWeights(stage, signal, progress);
+  progress("warming", 88);
+  await run(python, ["-I", "-X", "utf8", join(stage, "temp/prepare_environment.py"), "speech", language],
+    stage, signal, { key: "error", value: "VoXtream3 · " + language }, env);
 }
 
-export async function provision(stage: string, signal: AbortSignal, progress: Progress): Promise<void> {
+export async function provision(stage: string, signal: AbortSignal, progress: Progress, language: LanguageCode): Promise<void> {
   const { python, cutter } = runtimePaths(stage);
   const temp = join(stage, "temp");
   const helper = join(temp, "prepare_environment.py");
@@ -163,7 +142,7 @@ export async function provision(stage: string, signal: AbortSignal, progress: Pr
   await run(cutter.python, ["-E", "-s", "-B", "-X", "utf8", join(cut, "build_release.py")], stage, signal, "launchFailed");
   await rename(join(cut, "dist/youtube-audio-cutter.pyz"), cutter.archive);
   await rm(join(temp, "uv-cache"), { recursive: true, force: true });
-  await prepareModels(stage, signal, progress);
+  await prepareModels(stage, signal, progress, language);
   progress("checkingFiles", 90);
   await run(python, ["-I", "-B", helper, "manifest"], stage, signal, "checkPackage");
 }

@@ -168,12 +168,12 @@ test("a failed installation shows the exact report before copying; denied access
       return fields[tag] = { props, focus() {}, select() { this.selected = true; } };
     }
   };
-  const failure = processFailure({ key: "error", value: "VoXtream3 · --prepare" },
+  const failure = processFailure({ key: "error", value: "VoXtream3 · ru" },
     'File "C:\\private\\Example\\backend.py", line 137\nOSError: [WinError -1073741795] Windows Error 0xc000001d', 1);
   plugin.deviceDirectory = "/not-used";
   tab.environment.showProgress = () => { tab.environment.modalBody = body; };
   plugin.stopForMaintenance = async () => {
-    tab.environment.progress = { label: { key: "downloadFrom", value: "Hugging Face · VoXtream3 (2/2)" }, percent: 65 };
+    tab.environment.progress = { label: "warming", percent: 88 };
     throw failure;
   };
   const copied = [];
@@ -183,8 +183,8 @@ test("a failed installation shows the exact report before copying; denied access
   await tab.environment.run("install");
   const report = fields.textarea.value;
   assert.equal(report, plugin.lastReport);
-  assert.match(report, /65%.*Hugging Face.*2\/2/);
-  assert.match(report, /--prepare.*exit 1.*0xc000001d.*backend\.py:137/);
+  assert.match(report, /88%.*Loading model/);
+  assert.match(report, /VoXtream3 · ru.*exit 1.*0xc000001d.*backend\.py:137/);
   assert.doesNotMatch(report, /private|Example/);
   assert.equal(fields.a.props.href, "https://github.com/Mister-Iskan/voxtream_tts_obsidian/issues");
   assert.deepEqual(copied, []);
@@ -258,6 +258,26 @@ test("pre-1.13 settings use native headings and preserve volume scaling", async 
   assert.deepEqual(rendered, sections.flatMap(section => section.items.map(item => item.name)));
   assert.deepEqual(tab.containerEl.rows.filter(row => row.heading).map(row => row.name),
     sections.map(section => section.heading).filter(Boolean));
+});
+
+test("narrator idle duration persists, with a five-minute default for old or invalid settings", async () => {
+  const plugin = createPlugin();
+  const tab = new VoXtreamSettingsTab(plugin.app, plugin);
+  for (const idleMinutes of [undefined, 0, -1, 1e9, "15"]) assert.equal(readSettings({ idleMinutes }).idleMinutes, 5);
+  const idle = tab.getSettingDefinitions().flatMap(section => section.items).find(item => item.name.includes("5 минут"));
+  const options = [];
+  const dropdown = {
+    addOption(key) { options.push(key); },
+    setValue(value) { assert.equal(value, "5"); return this; },
+    onChange(change) { this.change = change; }
+  };
+  idle.render({ addDropdown: setup => setup(dropdown), setName: name => assert.match(name, /30 минут/) });
+  assert.deepEqual(options, ["5", "10", "15", "30", "60"]);
+  let saved;
+  plugin.saveData = async data => { saved = data; };
+  await dropdown.change("30");
+  assert.equal(readSettings(saved).idleMinutes, 30);
+  assert.equal(plugin.bridge.idleMinutes, 30);
 });
 
 test("UI language follows Obsidian unless overridden, never the speech language", () => {

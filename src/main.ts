@@ -57,6 +57,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
 
   async onload(): Promise<void> {
     this.settings = readSettings(await this.loadData());
+    this.bridge.setIdleMinutes(this.settings.idleMinutes);
     this.systemLanguage = systemSpeechLanguage(preferredLanguages(), obsidianLanguage());
     this.setInterfaceLanguage();
     const adapter = this.app.vault.adapter;
@@ -118,6 +119,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
   updateSettings(changes: Partial<TtsSettings>): Promise<void> {
     const wasEnabled = this.settings.dictorEnabled;
     Object.assign(this.settings, changes);
+    if (changes.idleMinutes !== undefined) this.bridge.setIdleMinutes(changes.idleMinutes);
     if (changes.uiLanguage !== undefined) this.setInterfaceLanguage();
     if (wasEnabled && !this.settings.dictorEnabled) this.shutdown();
     if (!wasEnabled && this.settings.dictorEnabled) void this.warmDictor();
@@ -127,6 +129,10 @@ export default class VoXtreamTtsPlugin extends Plugin {
     return this.saveData(portable).catch(() => {
       new Notice(this.ui.strings.saveFailed);
     });
+  }
+
+  get speechLanguage(): LanguageCode {
+    return this.settings.language === "auto" ? this.systemLanguage : this.settings.language;
   }
 
   private speechRequest(text?: string) {
@@ -140,7 +146,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
       return null;
     }
     const { voice, voiceFile, pythonCommand, speakingRate, cleanup } = this.settings;
-    const language = this.settings.language === "auto" ? this.systemLanguage : this.settings.language;
+    const language = this.speechLanguage;
     if (voice === "custom" && !isVoiceFileName(voiceFile)) {
       new Notice(this.ui.strings.chooseMP3);
       return null;

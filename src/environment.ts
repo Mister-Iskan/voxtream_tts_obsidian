@@ -1,8 +1,9 @@
 import { mkdir, mkdtemp, readFile, rename, rm, statfs, writeFile } from "fs/promises";
 import { basename, isAbsolute, join } from "path";
 import { version } from "../manifest.json";
-import { checkRoot, installation, lease, owner, runtimePaths } from "./device";
+import { cachedBytes, checkRoot, installation, lease, modelCache, owner, runtimePaths } from "./device";
 import { run, sha256 } from "./install-process";
+import type { LanguageCode } from "./languages";
 import { Label, UiError } from "./messages";
 import { provision, requiredGB, supported } from "./provision";
 import { isRecord } from "./types";
@@ -43,7 +44,8 @@ async function checkTools(directory: string, signal: AbortSignal, progress: Prog
   }
 }
 
-export async function manage(root: string, task: Task, signal: AbortSignal, progress: Progress): Promise<void> {
+export async function manage(root: string, task: Task, signal: AbortSignal, progress: Progress,
+  language: LanguageCode = "en"): Promise<void> {
   checkRoot(root);
   signal.throwIfAborted();
   await mkdir(root, { recursive: true, mode: 0o700 });
@@ -52,9 +54,10 @@ export async function manage(root: string, task: Task, signal: AbortSignal, prog
     signal.throwIfAborted();
     const current = installation(root);
     if (task === "remove") {
-      if (!current) return;
       progress("removing", 10);
-      await rm(current.directory, { recursive: true });
+      cachedBytes(root);
+      await rm(modelCache(root), { recursive: true, force: true });
+      if (current) await rm(current.directory, { recursive: true });
       return;
     }
     if (!supported) throw new UiError("unsupported");
@@ -67,6 +70,7 @@ export async function manage(root: string, task: Task, signal: AbortSignal, prog
     if ((task === "install" && current) || (task === "repair" && !current)) {
       throw new UiError("refresh");
     }
+    cachedBytes(root);
     const disk = await statfs(root);
     if (disk.bavail * disk.bsize < requiredGB * 1e9) {
       throw new UiError({ key: "noSpace", value: requiredGB + " GB" });
@@ -75,7 +79,7 @@ export async function manage(root: string, task: Task, signal: AbortSignal, prog
     const target = join(root, "managed");
     const previous = stage + "-previous";
     try {
-      await provision(stage, signal, progress);
+      await provision(stage, signal, progress, language);
       const checks = await sha256(join(stage, "checksums.json"), signal);
       const bytes = Number(await readFile(join(stage, "temp/bytes"), "utf8"));
       if (!Number.isSafeInteger(bytes) || bytes <= 0) throw new UiError("invalidList");
@@ -93,6 +97,7 @@ export async function manage(root: string, task: Task, signal: AbortSignal, prog
         throw error;
       }
       if (current) await rm(previous, { recursive: true, maxRetries: 3 });
+      await rm(modelCache(root), { recursive: true, force: true, maxRetries: 3 });
       progress("ready", 100);
     } finally {
       await rm(stage, { recursive: true, force: true, maxRetries: 3 });

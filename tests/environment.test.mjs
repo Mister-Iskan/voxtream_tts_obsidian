@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,7 +11,7 @@ async function loadEnvironment(define = {}, plugins = []) {
   const bundle = await build({
     define: { window: "globalThis", ...define }, plugins, loader: { ".py": "text" },
     stdin: {
-      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export { download, run, setupEnv } from "./install-process";',
+      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export { downloadWeights } from "./model-files"; export { download, run, setupEnv } from "./install-process";',
       resolveDir: resolve(import.meta.dirname, "../src")
     },
     platform: "node", format: "esm", bundle: true, write: false
@@ -60,6 +61,117 @@ test("resumes a partial download, falls back to a fresh copy and still checks th
   await fetch("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   await assert.rejects(fetch("0".repeat(64)), error => error.label === "checksumFailed");
   assert.equal(await readFile(file, "utf8"), "abc");
+});
+
+async function mockDownloads(context) {
+  const calls = globalThis.downloads = [];
+  const responses = globalThis.responses = [];
+  context.after(() => {
+    delete globalThis.downloads;
+    delete globalThis.responses;
+  });
+  const mock = await loadEnvironment({}, [{
+    name: "test-curl",
+    setup(builder) {
+      builder.onResolve({ filter: /^child_process$/ }, () => ({ path: "curl", namespace: "fixture" }));
+      builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
+        contents: `
+          import { EventEmitter } from "node:events";
+          import { PassThrough } from "node:stream";
+          import { writeFileSync } from "node:fs";
+          export function spawn(program, args) {
+            globalThis.downloads.push(args);
+            const { code, detail, bytes } = globalThis.responses.shift();
+            const child = new EventEmitter();
+            child.stderr = new PassThrough();
+            if (bytes) writeFileSync(args[args.indexOf("-o") + 1], bytes);
+            queueMicrotask(() => {
+              child.stderr.end(detail);
+              child.emit("close", code);
+            });
+            return child;
+          }
+        `
+      }));
+    }
+  }]);
+  return { mock, calls, responses };
+}
+
+test("retries a TLS disconnect without weakening verification; permanent failures stop", async context => {
+  const { temp } = await fixture(context);
+  const { mock, calls, responses } = await mockDownloads(context);
+  const hash = createHash("sha256").update("ok").digest("hex");
+  const fetch = () => mock.download("https://example.invalid", join(temp, "out"), hash, temp, context.signal);
+  responses.push({ code: 35, detail: "curl: (35) SSL_ERROR_SYSCALL" }, { code: 0, bytes: "ok" });
+  await fetch();
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1].includes("--http1.1"));
+  assert.ok(!calls[1].includes("--insecure") && !calls[1].includes("-k"));
+  for (const [code, detail] of [[22, "HTTP 403"], [60, "SSL certificate problem"], [23, "Disk full"], [35, "certificate verify failed"]]) {
+    const previous = calls.length;
+    responses.push({ code, detail });
+    await assert.rejects(fetch(), error => error.exit === code);
+    assert.equal(calls.length, previous + 1);
+  }
+  const stop = new AbortController();
+  responses.push({ code: 35, detail: "curl: (35) SSL_ERROR_SYSCALL" });
+  const pending = mock.download("https://example.invalid", join(temp, "other"), hash, temp, stop.signal);
+  setTimeout(() => stop.abort(), 20);
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(calls.length, 7);
+});
+
+test("failed setup retains verified weights only, rechecks them and reuses them without a network request", async context => {
+  const { root, task, voices } = await fixture(context);
+  const { mock, calls, responses } = await mockDownloads(context);
+  const cache = api.modelCache(root);
+  const hash = createHash("sha256").update("verified").digest("hex");
+  const file = join(cache, hash);
+  const voice = join(voices, "sample.mp3");
+  await writeFile(voice, "keep");
+  context.after(() => { delete globalThis.prepareFixture; });
+  globalThis.prepareFixture = async (stage, signal, progress, language) => {
+    assert.equal(language, "he");
+    await mkdir(cache, { recursive: true });
+    await mkdir(join(stage, "temp"));
+    const target = join(stage, "models/weight");
+    const assets = new Map([[hash, { url: "https://example.invalid", targets: [target] }]]);
+    await mock.downloadWeights(stage, cache, assets, signal, progress);
+    assert.equal(await readFile(target, "utf8"), "verified");
+    throw new Error("CPU failure");
+  };
+  const stages = [];
+  const install = () => api.manage(root, "install", context.signal, (label, percent) => stages.push(percent), "he");
+  responses.push({ code: 0, bytes: "verified" });
+  await assert.rejects(install(), /CPU failure/);
+  assert.equal(api.cachedBytes(root), 8);
+  await assert.rejects(install(), /CPU failure/);
+  assert.equal(calls.length, 1);
+  assert.ok(stages.includes(60));
+  await writeFile(file, "bad");
+  responses.push({ code: 0, bytes: "bad" });
+  await assert.rejects(install(), error => error.label === "checksumFailed");
+  assert.equal(api.cachedBytes(root), 0);
+  responses.push({ code: 0, bytes: "verified" });
+  await assert.rejects(install(), /CPU failure/);
+  await task("remove");
+  assert.deepEqual(await readdir(root), ["voices"]);
+  assert.equal(await readFile(voice, "utf8"), "keep");
+});
+
+test("cache cleanup refuses unrelated files and redirected directories", async context => {
+  const { root, voices, task } = await fixture(context);
+  const cache = api.modelCache(root);
+  const other = join(cache, "unknown");
+  await mkdir(cache);
+  await writeFile(other, "keep");
+  await assert.rejects(task("remove"), error => error.label === "unsafe");
+  assert.equal(await readFile(other, "utf8"), "keep");
+  await rm(cache, { recursive: true });
+  await symlink(voices, cache, "dir");
+  await assert.rejects(task("remove"), error => error.label === "unsafe");
+  assert.ok(existsSync(voices));
 });
 
 test("failed downloads keep HTTP and exit codes but discard URLs, paths and raw stderr", async context => {

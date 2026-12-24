@@ -31,7 +31,8 @@ const causes: [RegExp, string][] = [
   [/out of memory|cannot allocate memory/i, "Out of memory"],
   [/did not load a CPU backend/i, "Missing llama.cpp CPU backend"],
   [/illegal instruction|0xc000001d/i, "Illegal CPU instruction"],
-  [/certificate verify failed|certificate_verify_failed/i, "TLS certificate verification failed"],
+  [/certificate verify failed|certificate_verify_failed|SSL certificate problem/i, "TLS certificate verification failed"],
+  [/SSL_connect|SSL connect error|SSL_ERROR_SYSCALL|TLS handshake|curl: \(35\)/i, "TLS handshake failed"],
   [/timed? out|timeout/i, "Timeout"],
   [/could not resolve host|name resolution/i, "DNS lookup failed"],
   [/connection (?:refused|reset)/i, "Connection failed"]
@@ -53,10 +54,16 @@ export function systemCode(error: unknown): string {
   return typeof code === "string" && /^(?:ENOENT|ENOSPC|EACCES|EPERM|EROFS|EBUSY|EEXIST|ENOTDIR|ENAMETOOLONG|EIO|EMFILE|ENOMEM|EPIPE|ETIMEDOUT|ECONNRESET)$/.test(code) ? code : "";
 }
 
-export function processFailure(label: Label, stderr: string, code: number | NodeJS.Signals | null): UiError {
+export class ProcessFailure extends UiError {
+  constructor(label: Label, detail: string, readonly exit: number | NodeJS.Signals | null) {
+    super(label, detail);
+  }
+}
+
+export function processFailure(label: Label, stderr: string, code: number | NodeJS.Signals | null): ProcessFailure {
   const native = typeof code === "number" && (code >>> 0) >= 0x80000000 ? "0x" + (code >>> 0).toString(16) : "";
   const details = [code != null && "exit " + code, diagnostic(stderr + "\n" + native)].filter(Boolean);
-  return new UiError(label, details.join(" · "));
+  return new ProcessFailure(label, details.join(" · "), code);
 }
 
 export type Operation = Task | "migrate" | "load" | "speak" | "playback" | "youtube";

@@ -46,7 +46,7 @@ jobs:
         env:
           TEST_PYTHON: ${{ steps.python.outputs.python-path }}
         run: npm test
-      - name: Install from scratch, verify, synthesize, cut MP3 and uninstall
+      - name: Install from scratch, verify all 80 languages offline, cut MP3 and uninstall
         if: "!cancelled() && steps.build.outcome == 'success' && github.event_name != 'pull_request'"
         env:
           VOXTREAM3_LIVE: "1"
