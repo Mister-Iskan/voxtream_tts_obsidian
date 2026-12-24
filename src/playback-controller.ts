@@ -5,13 +5,13 @@ import { createSpeakerStatus } from "./status-bar";
 import { AudioQueueItem, ModelState, PLAYBACK_RATE_PRESETS, SpeakerState, TtsSettings, VOLUME_PRESETS } from "./types";
 
 interface PlaybackControls {
-  play(): void;
-  stop(): void;
-  unload(): void;
-  error(message: Error): void;
-  consumed(id: string): void;
-  skip(id: string, index: number): void;
-  change(settings: Pick<TtsSettings, "playbackRate"> | Pick<TtsSettings, "volume">): void;
+  play: () => void;
+  stop: () => void;
+  unload: () => void;
+  error: (message: Error) => void;
+  consumed: (id: string) => void;
+  skip: (id: string, index: number) => void;
+  change: (settings: Pick<TtsSettings, "playbackRate"> | Pick<TtsSettings, "volume">) => void;
 }
 
 function nextPreset(presets: number[], value: number): number {

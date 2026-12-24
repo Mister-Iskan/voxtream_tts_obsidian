@@ -3,12 +3,12 @@ import { UiText } from "./i18n";
 import type { ModelState, SpeakerState } from "./types";
 
 interface Controls {
-  playPause(): void;
-  next(): void;
-  stop(): void;
-  unload(): void;
-  speed(): void;
-  volume(): void;
+  playPause: () => void;
+  next: () => void;
+  stop: () => void;
+  unload: () => void;
+  speed: () => void;
+  volume: () => void;
 }
 
 export function createSpeakerStatus(element: HTMLElement, controls: Controls) {

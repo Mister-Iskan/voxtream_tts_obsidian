@@ -7,6 +7,7 @@ import { build } from "esbuild";
 
 const project = resolve(import.meta.dirname, "..");
 const { outputFiles } = await build({
+  define: { window: "globalThis" },
   stdin: { contents: 'export { saveYoutubeVoice } from "./youtube-voice";', resolveDir: join(project, "src") },
   bundle: true, write: false, platform: "node", format: "esm",
 });

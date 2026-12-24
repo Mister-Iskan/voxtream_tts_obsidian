@@ -4,11 +4,14 @@ import test from "node:test";
 import { build } from "esbuild";
 import { fakeContext, packet } from "./audio-fixtures.mjs";
 
+globalThis.window = globalThis;
+
 const bundled = await build({
   loader: { ".py": "text" },
   stdin: {
     contents: `
       export { default as Plugin, getSelectedText } from "./main";
+      export { VoXtreamSettingsTab } from "./settings-tab";
       export { TtsBridgeCanceledError } from "./tts-bridge";
       export { LANGUAGES } from "./languages";
       export { interfaceLanguage, interfaceNames, systemSpeechLanguage, UiText } from "./i18n";
@@ -32,10 +35,16 @@ const bundled = await build({
         contents: `
           export class Plugin {}
           export function getLanguage() { return "ru"; }
+          export function requireApiVersion() { return !globalThis.legacySettings; }
           export const moment = { locale: () => "en" };
           export class PluginSettingTab {}
           export class Modal {}
-          export class Setting {}
+          export class Setting {
+            constructor(container) { container.rows.push(this); }
+            setName(name) { this.name = name; return this; }
+            setDesc(desc) { this.desc = desc; return this; }
+            setHeading() { this.heading = true; return this; }
+          }
           export class FileSystemAdapter { getBasePath() { return "/tmp/vault"; } }
           export class MarkdownView {}
           export class Notice {
@@ -49,7 +58,7 @@ const bundled = await build({
   }]
 });
 const source = Buffer.from(bundled.outputFiles[0].text).toString("base64");
-const { Plugin, FileSystemAdapter, LANGUAGES, Notice, TtsBridgeCanceledError, getSelectedText, readSettings,
+const { Plugin, VoXtreamSettingsTab, FileSystemAdapter, LANGUAGES, Notice, TtsBridgeCanceledError, getSelectedText, readSettings,
   interfaceLanguage, interfaceNames, systemSpeechLanguage, UiText, UiError, translations }
   = await import(`data:text/javascript;base64,${source}`);
 
@@ -116,6 +125,60 @@ test("all speech languages ship complete offline UI dictionaries with intact pla
     assert.equal(ui.format(new UiError("invalidDuration")), ui.strings.invalidDuration);
     assert.equal(ui.format(new Error("FFmpeg")), "FFmpeg");
   }
+});
+
+test("settings search reflects the selected voice and language without opening the tab", async () => {
+  const plugin = createPlugin();
+  const tab = new VoXtreamSettingsTab(plugin.app, plugin);
+  const names = () => tab.getSettingDefinitions().flatMap(section => section.items.map(item => item.name));
+  const { strings } = plugin.ui;
+  assert.ok(names().includes(strings.environment));
+  assert.ok(names().includes(strings.youtubeLink));
+  assert.ok(!names().includes(strings.voiceFile));
+  const voice = tab.getSettingDefinitions().flatMap(section => section.items).find(item => item.name === strings.voice);
+  let updates = 0;
+  tab.update = () => { updates++; };
+  const dropdown = {
+    addOptions() { return this; },
+    setValue(value) { assert.equal(value, "male"); return this; },
+    onChange(change) { this.change = change; }
+  };
+  voice.render({ addDropdown: setup => setup(dropdown) });
+  await dropdown.change("custom");
+  assert.equal(updates, 1);
+  assert.ok(names().includes(strings.voiceFile));
+  await plugin.updateSettings({ uiLanguage: "en" });
+  assert.ok(names().includes(translations.en.volume));
+});
+
+test("pre-1.13 settings use native headings and preserve volume scaling", async (context) => {
+  globalThis.legacySettings = true;
+  context.after(() => { delete globalThis.legacySettings; });
+  const plugin = createPlugin();
+  const tab = new VoXtreamSettingsTab(plugin.app, plugin);
+  const sections = tab.getSettingDefinitions();
+  const volume = sections.flatMap(section => section.items).find(item => item.name === plugin.ui.strings.volume);
+  const slider = {
+    sliderEl: {},
+    setLimits() { return this; },
+    setValue(value) { this.value = value; return this; },
+    getValuePretty() { return String(this.value); },
+    onChange(change) { this.change = change; }
+  };
+  volume.render({ addSlider: setup => setup(slider) });
+  assert.equal(slider.value, 100);
+  await slider.change(25);
+  assert.equal(plugin.settings.volume, 0.25);
+  const rendered = [];
+  tab.containerEl = { rows: [], empty() { this.rows.length = 0; } };
+  for (const section of sections) {
+    for (const item of section.items) item.render = row => rendered.push(row.name);
+  }
+  tab.getSettingDefinitions = () => sections;
+  tab.refresh();
+  assert.deepEqual(rendered, sections.flatMap(section => section.items.map(item => item.name)));
+  assert.deepEqual(tab.containerEl.rows.filter(row => row.heading).map(row => row.name),
+    sections.map(section => section.heading).filter(Boolean));
 });
 
 test("UI language follows Obsidian unless overridden, never the speech language", () => {
@@ -472,7 +535,7 @@ test("real core handles silent warmup, PDF and Stop → Play in one Python proce
   if (voiceFile) Object.assign(plugin.settings, { voice: "custom", voiceFile });
   plugin.app.workspace = workspace(null);
   let selected = "Это текст, выделенный в PDF. ".repeat(12).trim();
-  globalThis.window = { getSelection: () => selected };
+  globalThis.window = { getSelection: () => selected, setTimeout, clearTimeout };
   testContext.after(() => { delete globalThis.window; });
   plugin.playback.player.createContext = () => context;
   const requests = [];

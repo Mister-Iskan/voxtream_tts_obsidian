@@ -122,7 +122,7 @@ async function runCutter(
     }
 
     const abort = () => stop("saveCancelled");
-    const timeout = setTimeout(() => stop("timeout"), SAVE_TIMEOUT_MS);
+    const timeout = window.setTimeout(() => stop("timeout"), SAVE_TIMEOUT_MS);
     signal.addEventListener("abort", abort, { once: true });
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
       if (failure) return;
@@ -140,7 +140,7 @@ async function runCutter(
       failure ??= new UiError("launchFailed");
     });
     child.once("close", (code) => {
-      clearTimeout(timeout);
+      window.clearTimeout(timeout);
       signal.removeEventListener("abort", abort);
       if (failure) reject(failure);
       else if (code === 0) resolve(stdout);

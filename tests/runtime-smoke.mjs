@@ -42,6 +42,7 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
   context.after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
   const bundle = join(root, "smoke.mjs");
   await build({
+    define: { window: "globalThis" },
     stdin: {
       contents: 'export * from "./environment"; export * from "./tts-bridge"; export * from "./languages"; export { runtimePaths } from "./device";',
       resolveDir: join(project, "src")

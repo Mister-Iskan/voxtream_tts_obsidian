@@ -1,4 +1,5 @@
-import { App, Notice, PluginSettingTab, setIcon, Setting } from "obsidian";
+import { shell } from "electron";
+import { App, Notice, PluginSettingTab, requireApiVersion, setIcon, Setting } from "obsidian";
 import { join } from "path";
 import { installation, lease, runtimePaths } from "./device";
 import { EnvironmentPanel } from "./environment-panel";
@@ -17,6 +18,19 @@ interface ClipEvent {
   percent: number;
 }
 
+interface SettingsRow {
+  name: string;
+  desc?: string;
+  aliases?: string[];
+  render: (row: Setting) => void | (() => void);
+}
+
+interface SettingsSection {
+  type: "group";
+  heading?: string;
+  items: SettingsRow[];
+}
+
 export class VoXtreamSettingsTab extends PluginSettingTab {
   private stopWatchingVoices: (() => void) | null = null;
   private readonly youtubeClip = { name: "", url: "", start: "", end: "" };
@@ -32,55 +46,83 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     super(app, plugin);
   }
 
-  display(): void {
-    this.closeVoiceObserver();
-    const { containerEl, plugin } = this;
+  getSettingDefinitions(): SettingsSection[] {
+    const { plugin } = this;
     const { ui } = plugin;
     const { strings } = ui;
-    containerEl.empty();
-    containerEl.lang = ui.locale;
-    containerEl.dir = ui.direction;
-    containerEl.addClass("voxtream3-tts-settings");
     const directory = plugin.deviceDirectory;
     const voices = directory ? join(directory, "voices") : null;
-
-    this.languageSetting("uiLanguage", strings.uiLanguage, interfaceNames, "Obsidian");
-    this.environment.attach(containerEl);
-
-    this.heading(strings.narrator, ui.format({ key: "idleTimeout", value: MODEL_IDLE_MINUTES }));
-    this.toggle("dictorEnabled", strings.enableNarrator,
-      strings.narratorHint);
-    const languages = ui.speechNames();
-    const systemName = languages.find(({ code }) => code === plugin.systemLanguage)?.name;
-    this.languageSetting("language", strings.textLanguage, languages, systemName ?? plugin.systemLanguage);
-    const voice = new Setting(containerEl).setName(strings.voice)
-      .setDesc(strings.voiceHint)
-      .addDropdown((dropdown) => dropdown.addOptions({ male: strings.male, female: strings.female, custom: strings.custom })
-        .setValue(plugin.settings.voice).onChange((value) => {
-          const saved = plugin.updateSettings({ voice: value === "female" || value === "custom" ? value : "male" });
-          this.display();
-          return saved;
-        }));
-    if (plugin.settings.voice === "custom") this.addCustomVoiceSettings(voice, voices);
-    this.slider("speakingRate", strings.speechRate, SPEAKING_RATE,
-      strings.speechRateHint);
-
-    this.addYoutubeSettings(voices);
-    this.heading(strings.text);
-    this.toggle("cleanup", strings.cleanup, strings.cleanupHint);
-
-    this.heading(strings.playback);
-    this.slider("playbackRate", strings.speed, PLAYBACK_RATE);
-    this.slider("volume", strings.volume, { min: 0, max: 100, step: 1 });
-    this.toggle("showSpeakerStatus", strings.showPanel);
-
-    this.addDeveloperSettings();
+    const narrator: SettingsRow[] = [
+      this.toggle("dictorEnabled", strings.enableNarrator,
+        strings.narratorHint + " " + ui.format({ key: "idleTimeout", value: MODEL_IDLE_MINUTES })),
+      { name: strings.textLanguage, render: row => this.languageSetting(row, "language", strings.textLanguage) },
+      { name: strings.voice, desc: strings.voiceHint, render: row => this.voiceSetting(row, voices) }
+    ];
+    if (plugin.settings.voice === "custom") {
+      narrator.push({ name: strings.voiceFile, desc: strings.voiceFileHint, render: row => {
+        this.watchVoices(row, voices);
+        return () => this.closeVoiceObserver();
+      } });
+    }
+    narrator.push(this.slider("speakingRate", strings.speechRate, SPEAKING_RATE, strings.speechRateHint));
+    return [
+      { type: "group", items: [
+        { name: strings.uiLanguage, render: row => this.languageSetting(row, "uiLanguage", strings.uiLanguage) },
+        { name: strings.environment, aliases: [strings.install, strings.customPython], render: row => {
+          this.environment.attach(this.block(row));
+          return () => this.environment.detach();
+        } }
+      ] },
+      { type: "group", heading: strings.narrator, items: narrator },
+      { type: "group", heading: strings.youtubeVoice, items: this.youtubeSettings(voices) },
+      { type: "group", heading: strings.text, items: [this.toggle("cleanup", strings.cleanup, strings.cleanupHint)] },
+      { type: "group", heading: strings.playback, items: [
+        this.slider("playbackRate", strings.speed, PLAYBACK_RATE),
+        this.slider("volume", strings.volume, { min: 0, max: 100, step: 1 }),
+        this.toggle("showSpeakerStatus", strings.showPanel)
+      ] },
+      { type: "group", items: [
+        { name: strings.developer, aliases: [strings.log], render: row => {
+          this.addDeveloperSettings(this.block(row));
+          return () => { this.renderLogs = undefined; };
+        } }
+      ] }
+    ];
   }
 
-  private languageSetting(key: "uiLanguage" | "language", title: string,
-    options: typeof interfaceNames, automatic: string): void {
+  display(): void {
+    this.closeVoiceObserver();
+    this.containerEl.empty();
+    for (const section of this.getSettingDefinitions()) {
+      if (section.heading) new Setting(this.containerEl).setName(section.heading).setHeading();
+      for (const item of section.items) {
+        const row = new Setting(this.containerEl).setName(item.name);
+        if (item.desc) row.setDesc(item.desc);
+        item.render(row);
+      }
+    }
+  }
+
+  private refresh(): void {
+    if (requireApiVersion("1.13.0")) this.update();
+    else this.display();
+  }
+
+  private block(row: Setting): HTMLElement {
+    row.settingEl.empty();
+    row.setClass("voxtream3-tts-block");
+    return row.settingEl;
+  }
+
+  private languageSetting(row: Setting, key: "uiLanguage" | "language", title: string): void {
     const { plugin } = this;
-    const row = new Setting(this.containerEl);
+    this.containerEl.lang = plugin.ui.locale;
+    this.containerEl.dir = plugin.ui.direction;
+    this.containerEl.addClass("voxtream3-tts-settings");
+    const options = key === "uiLanguage" ? interfaceNames : plugin.ui.speechNames();
+    const automatic = key === "uiLanguage" ? "Obsidian"
+      : options.find(({ code }) => code === plugin.systemLanguage)?.name ?? plugin.systemLanguage;
+    row.nameEl.empty();
     row.nameEl.addClass("voxtream3-tts-language");
     const icon = row.nameEl.createSpan({ attr: { "aria-hidden": "true" } });
     setIcon(icon, "languages");
@@ -92,7 +134,7 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
       dropdown.setValue(plugin.settings[key]).onChange((value) => {
         if (value !== "auto" && !isLanguageCode(value)) return;
         const saved = plugin.updateSettings({ [key]: value });
-        if (key === "uiLanguage") this.display();
+        if (key === "uiLanguage") this.refresh();
         return saved;
       });
     });
@@ -126,22 +168,29 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     }
   }
 
-  private addYoutubeSettings(voices: string | null): void {
+  private youtubeSettings(voices: string | null): SettingsRow[] {
     const { strings } = this.plugin.ui;
-    this.heading(strings.youtubeVoice, strings.clipHint);
     const fields = [
-      ["url", strings.youtubeLink, "https://youtu.be/…"],
+      ["url", strings.youtubeLink, "https://youtu.be/…", strings.clipHint],
       ["start", strings.start, "01:05"],
       ["end", strings.end, "01:17.500"],
-      ["name", strings.voiceName, strings.example]
+      ["name", strings.voiceName, strings.example, strings.nameHint]
     ] as const;
-    for (const [key, name, placeholder] of fields) {
-      const setting = new Setting(this.containerEl).setName(name);
-      if (key === "name") setting.setDesc(strings.nameHint);
-      setting.addText((field) => field.setPlaceholder(placeholder).setValue(this.youtubeClip[key])
-        .onChange((value) => { this.youtubeClip[key] = value; }));
-    }
-    const save = new Setting(this.containerEl).setName(strings.clip);
+    const rows = fields.map<SettingsRow>(([key, name, placeholder, desc]) => ({
+      name, desc, render: row => {
+        row.addText((field) => field.setPlaceholder(placeholder).setValue(this.youtubeClip[key])
+          .onChange((value) => { this.youtubeClip[key] = value; }));
+      }
+    }));
+    rows.push({ name: strings.clip, render: row => {
+      this.saveButton(row, voices);
+      return () => { this.renderYoutube = undefined; };
+    } });
+    return rows;
+  }
+
+  private saveButton(save: Setting, voices: string | null): void {
+    const { strings } = this.plugin.ui;
     save.controlEl.addClass("voxtream3-tts-save");
     const bar = save.controlEl.createEl("progress", {
       cls: "voxtream3-tts-download", attr: { max: "100", "aria-label": strings.saving }
@@ -171,10 +220,10 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     });
   }
 
-  private addDeveloperSettings(): void {
+  private addDeveloperSettings(container: HTMLElement): void {
     const { strings, locale } = this.plugin.ui;
     const clock = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    const section = this.containerEl.createEl("details", { cls: "voxtream3-tts-developer" });
+    const section = container.createEl("details", { cls: "voxtream3-tts-developer" });
     section.open = this.developerOpen;
     section.ontoggle = () => {
       this.developerOpen = section.open;
@@ -251,65 +300,76 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     this.stopWatchingVoices = null;
   }
 
-  private addCustomVoiceSettings(voiceSetting: Setting, directory: string | null): void {
+  private voiceSetting(row: Setting, directory: string | null): void {
     const { strings } = this.plugin.ui;
-    const unavailable = strings.voiceFolderUnavailable;
-    voiceSetting.addButton((button) => button.setButtonText(strings.addVoice).setDisabled(!directory)
+    row.addDropdown((dropdown) => dropdown.addOptions({ male: strings.male, female: strings.female, custom: strings.custom })
+      .setValue(this.plugin.settings.voice).onChange((value) => {
+        const saved = this.plugin.updateSettings({ voice: value === "female" || value === "custom" ? value : "male" });
+        this.refresh();
+        return saved;
+      }));
+    if (this.plugin.settings.voice !== "custom") return;
+    row.addButton((button) => button.setButtonText(strings.addVoice).setDisabled(!directory)
       .onClick(async () => {
         if (!directory) return;
         try {
           await ensureVoiceDirectory(directory);
-          const { shell }: { shell: { openPath: (path: string) => Promise<string> } } = require("electron");
           const error = await shell.openPath(directory);
           if (error) new Notice(this.plugin.ui.strings.openFolderFailed);
         } catch {
           new Notice(this.plugin.ui.strings.openFolderFailed);
         }
       }));
+  }
 
-    new Setting(this.containerEl)
-      .setName(strings.voiceFile)
-      .setDesc(strings.voiceFileHint)
-      .addDropdown((dropdown) => {
-        dropdown.addOption("", directory ? strings.loading : unavailable).setDisabled(true);
-        if (!directory) return;
-        dropdown.onChange((voiceFile) => {
-          if (isVoiceFileName(voiceFile)) return this.plugin.updateSettings({ voiceFile });
-        });
-        const observer = observeVoiceFiles(directory, (files) => {
-          dropdown.selectEl.options.length = 0;
-          dropdown.addOption("", files === null ? unavailable : files.length ? strings.chooseVoice : strings.noVoices);
-          dropdown.selectEl.options[0].disabled = true;
-          for (const name of files ?? []) dropdown.addOption(name, name);
-          const selected = this.plugin.settings.voiceFile;
-          dropdown.setValue(files?.includes(selected) ? selected : "").setDisabled(!files?.length);
-        });
-        const settingsWindow = this.containerEl.ownerDocument.defaultView;
-        settingsWindow?.addEventListener("focus", observer.refresh);
-        this.stopWatchingVoices = () => {
-          observer.close();
-          settingsWindow?.removeEventListener("focus", observer.refresh);
-        };
+  private watchVoices(row: Setting, directory: string | null): void {
+    this.closeVoiceObserver();
+    const { strings } = this.plugin.ui;
+    const unavailable = strings.voiceFolderUnavailable;
+    row.addDropdown((dropdown) => {
+      dropdown.addOption("", directory ? strings.loading : unavailable).setDisabled(true);
+      if (!directory) return;
+      dropdown.onChange((voiceFile) => {
+        if (isVoiceFileName(voiceFile)) return this.plugin.updateSettings({ voiceFile });
       });
+      const observer = observeVoiceFiles(directory, (files) => {
+        dropdown.selectEl.options.length = 0;
+        dropdown.addOption("", files === null ? unavailable : files.length ? strings.chooseVoice : strings.noVoices);
+        dropdown.selectEl.options[0].disabled = true;
+        for (const name of files ?? []) dropdown.addOption(name, name);
+        const selected = this.plugin.settings.voiceFile;
+        dropdown.setValue(files?.includes(selected) ? selected : "").setDisabled(!files?.length);
+      });
+      const settingsWindow = this.containerEl.ownerDocument.defaultView;
+      settingsWindow?.addEventListener("focus", observer.refresh);
+      this.stopWatchingVoices = () => {
+        observer.close();
+        settingsWindow?.removeEventListener("focus", observer.refresh);
+      };
+    });
   }
 
-  private heading(title: string, description?: string): void {
-    this.containerEl.createEl("h3", { text: title });
-    if (description) this.containerEl.createEl("p", { cls: "setting-item-description", text: description });
-  }
-
-  private toggle(key: "dictorEnabled" | "cleanup" | "showSpeakerStatus", name: string, description = ""): void {
-    new Setting(this.containerEl).setName(name).setDesc(description)
-      .addToggle((toggle) => toggle.setValue(this.plugin.settings[key])
+  private toggle(key: "dictorEnabled" | "cleanup" | "showSpeakerStatus", name: string, desc?: string): SettingsRow {
+    return { name, desc, render: row => {
+      row.addToggle((toggle) => toggle.setValue(this.plugin.settings[key])
         .onChange((value) => this.plugin.updateSettings({ [key]: value })));
+    } };
   }
 
   private slider(key: "speakingRate" | "playbackRate" | "volume", name: string,
-    limits: { min: number; max: number; step: number }, description = ""): void {
+    limits: { min: number; max: number; step: number }, desc?: string): SettingsRow {
     const scale = key === "volume" ? 100 : 1;
-    new Setting(this.containerEl).setName(name).setDesc(description)
-      .addSlider((slider) => slider.setLimits(limits.min, limits.max, limits.step)
-        .setDynamicTooltip().setValue(this.plugin.settings[key] * scale)
-        .onChange((value) => this.plugin.updateSettings({ [key]: value / scale })));
+    return { name, desc, render: row => {
+      row.addSlider((slider) => {
+        const value = this.plugin.settings[key] * scale;
+        const legacy = !requireApiVersion("1.13.0");
+        slider.setLimits(limits.min, limits.max, limits.step).setValue(value);
+        if (legacy) slider.sliderEl.title = slider.getValuePretty();
+        slider.onChange((next) => {
+          if (legacy) slider.sliderEl.title = slider.getValuePretty();
+          return this.plugin.updateSettings({ [key]: next / scale });
+        });
+      });
+    } };
   }
 }

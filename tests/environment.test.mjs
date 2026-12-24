@@ -8,7 +8,7 @@ import { build } from "esbuild";
 
 async function loadEnvironment(define = {}, plugins = []) {
   const bundle = await build({
-    define, plugins, loader: { ".py": "text" },
+    define: { window: "globalThis", ...define }, plugins, loader: { ".py": "text" },
     stdin: {
       contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export { download } from "./install-process";',
       resolveDir: resolve(import.meta.dirname, "../src")

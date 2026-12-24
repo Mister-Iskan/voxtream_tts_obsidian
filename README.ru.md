@@ -6,7 +6,7 @@
 
 Компоненты: [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) и [yt_cut](https://github.com/Mister-Iskan/yt_cut).
 
-Целевые платформы — macOS Apple Silicon (ARM64) и Windows x64.
+Целевые платформы — Obsidian Desktop 1.8.7 и новее на macOS (Apple Silicon) и Windows x64.
 
 ## Доступ к сети
 

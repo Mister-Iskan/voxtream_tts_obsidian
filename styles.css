@@ -1,3 +1,7 @@
+.voxtream3-tts-settings .voxtream3-tts-block {
+  display: block;
+}
+
 .voxtream3-tts-settings .voxtream3-tts-language {
   display: flex;
   align-items: center;

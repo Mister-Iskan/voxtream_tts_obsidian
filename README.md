@@ -8,7 +8,7 @@ You can use `voxtream-tts` alongside the original narrator plugin. They have sep
 
 **Components:** [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) and [yt_cut](https://github.com/Mister-Iskan/yt_cut).
 
-**Target platforms:** macOS on Apple silicon (ARM64) and Windows x64.
+**Target platforms:** Obsidian Desktop 1.8.7 or later on macOS (Apple silicon) and Windows x64.
 
 ## Network access
 

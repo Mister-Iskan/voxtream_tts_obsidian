@@ -76,7 +76,11 @@ export function observeVoiceFiles(directory: string, onFiles: (files: string[] |
     watcher = null;
   }
 
-  async function refresh(): Promise<void> {
+  function refresh(): void {
+    void readFiles();
+  }
+
+  async function readFiles(): Promise<void> {
     if (closed) return;
     const request = ++generation;
     try {
@@ -93,7 +97,7 @@ export function observeVoiceFiles(directory: string, onFiles: (files: string[] |
       const entries = await readdir(directory, { withFileTypes: true });
       if (closed || request !== generation) return;
       const files = entries.filter((entry) => entry.isFile() && isVoiceFileName(entry.name))
-        .map((entry) => entry.name).sort(voiceOrder.compare);
+        .map((entry) => entry.name).sort((first, second) => voiceOrder.compare(first, second));
       publish(files);
     } catch {
       if (!closed && request === generation) {

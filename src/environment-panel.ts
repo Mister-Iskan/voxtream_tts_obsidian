@@ -1,5 +1,5 @@
 import { readdirSync } from "fs";
-import { Modal, Notice, Setting } from "obsidian";
+import { Modal, Notice, requireApiVersion, Setting } from "obsidian";
 import { join } from "path";
 import { installation } from "./device";
 import { manage, requiredGB, supported, Task } from "./environment";
@@ -144,7 +144,11 @@ export class EnvironmentPanel {
           this.confirm = false;
           this.render();
         }))
-        .addButton((button) => button.setButtonText(strings.removeConfirm).setWarning().onClick(() => this.run("remove")));
+        .addButton((button) => {
+          if (requireApiVersion("1.13.0")) button.setDestructive().setCta();
+          else button.setClass("mod-warning");
+          button.setButtonText(strings.removeConfirm).onClick(() => this.run("remove"));
+        });
       return;
     }
     if (installed) {

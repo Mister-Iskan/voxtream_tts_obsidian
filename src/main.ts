@@ -1,3 +1,4 @@
+import { remote } from "electron";
 import { App, FileSystemAdapter, getLanguage, MarkdownView, moment, Notice, Plugin } from "obsidian";
 import { resolve } from "path";
 import { checkRoot, deviceRoot } from "./device";
@@ -18,9 +19,8 @@ function obsidianLanguage(): string {
 }
 
 function preferredLanguages(): readonly string[] {
-  const fallback = globalThis.navigator?.languages ?? [];
+  const fallback = window.navigator.languages;
   try {
-    const { remote }: { remote?: { app?: { getPreferredSystemLanguages?(): string[] } } } = require("electron");
     const languages = remote?.app?.getPreferredSystemLanguages?.();
     return languages?.length ? languages : fallback;
   } catch {

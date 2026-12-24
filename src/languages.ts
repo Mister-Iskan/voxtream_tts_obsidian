@@ -84,5 +84,5 @@ export const LANGUAGES = {
 export type LanguageCode = keyof typeof LANGUAGES;
 
 export function isLanguageCode(value: unknown): value is LanguageCode {
-  return typeof value === "string" && Object.prototype.hasOwnProperty.call(LANGUAGES, value);
+  return typeof value === "string" && Object.hasOwn(LANGUAGES, value);
 }

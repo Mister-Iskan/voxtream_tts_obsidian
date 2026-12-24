@@ -50,11 +50,11 @@ export function run(executable: string, args: string[], cwd: string, signal: Abo
         child.kill();
       }
     }
-    const timer = setTimeout(stop, 60 * 60 * 1000);
+    const timer = window.setTimeout(stop, 60 * 60 * 1000);
     signal.addEventListener("abort", stop, { once: true });
     child.once("error", () => reject(new UiError(message)));
     child.once("close", (code) => {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       signal.removeEventListener("abort", stop);
       if (code === 0 && !signal.aborted) resolve();
       else reject(new UiError(message));

@@ -25,7 +25,7 @@ export class TtsBridge {
   private childKey = "";
   private stdout = "";
   private active: SpeechSession | null = null;
-  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleTimer: number | null = null;
   private modelState: ModelState = "cold";
   private readonly closing = new Set<Promise<void>>();
 
@@ -175,7 +175,7 @@ export class TtsBridge {
   }
 
   private clearIdleTimer(): void {
-    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    if (this.idleTimer !== null) window.clearTimeout(this.idleTimer);
     this.idleTimer = null;
   }
 
@@ -183,8 +183,7 @@ export class TtsBridge {
     this.clearIdleTimer();
     if (this.child && !this.active) {
       if (this.modelState === "warming") this.setModelState("interrupted");
-      this.idleTimer = setTimeout(() => this.shutdown(), MODEL_IDLE_MINUTES * 60_000);
-      this.idleTimer.unref?.();
+      this.idleTimer = window.setTimeout(() => this.shutdown(), MODEL_IDLE_MINUTES * 60_000);
     }
   }
 
@@ -199,11 +198,10 @@ export class TtsBridge {
     active?.reject(reason);
     if (child && child.exitCode === null && child.signalCode === null) {
       child.kill();
-      const force = setTimeout(() => {
+      const force = window.setTimeout(() => {
         if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
       }, 4000);
-      force.unref?.();
-      child.once("close", () => clearTimeout(force));
+      child.once("close", () => window.clearTimeout(force));
     }
     this.setModelState("cold");
   }
