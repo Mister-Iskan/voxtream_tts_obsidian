@@ -11,7 +11,7 @@ import { build } from "esbuild";
 function tracePython(context) {
   const { spawn } = childProcess;
   const hook = context.mock.method(childProcess, "spawn", (program, args, options) => {
-    if (!args.includes("tts_core")) return spawn(program, args, options);
+    if (!args.includes("tts_core") && !args.includes("manifest")) return spawn(program, args, options);
     const stdio = options.stdio === "ignore" ? ["ignore", "ignore", "pipe"] : options.stdio;
     const child = spawn(program, ["-X", "faulthandler", ...args], { ...options, stdio });
     let tail = "";
@@ -24,7 +24,7 @@ function tracePython(context) {
       const errors = tail.match(/^[\w.]+(?:Error|Exception):[^\r\n]*/gm) ?? [];
       const reason = (errors.slice(-2).join("; ") || tail.trim().split(/[\r\n]/).at(-1))
         .replace(/https?:\S+/g, "[URL]").replaceAll(options.cwd, "[runtime]").slice(0, 360);
-      console.error(`::warning::tts_core exit ${code} ${location} ${reason.replaceAll("%", "%25")}`);
+      console.error(`::warning::Python exit ${code} ${location} ${reason.replaceAll("%", "%25")}`);
     });
     return child;
   });

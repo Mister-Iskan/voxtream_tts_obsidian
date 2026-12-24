@@ -47,6 +47,7 @@ def unpack_extensions(archives: list[str]) -> None:
 
 
 def record_files(directory: Path) -> None:
+    directory = directory.resolve(strict=True)
     hashes = {}
     size = 0
     for folder in ("runtime", "cutter", "bin", "models", "cache/redimnet2-onnx", "cache/voxtream"):
