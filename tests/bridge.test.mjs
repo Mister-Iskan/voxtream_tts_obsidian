@@ -91,7 +91,7 @@ async function withBridge(callback, onModelState) {
     process.env.PYTHONPATH = [modules, previousPythonPath].filter(Boolean).join(delimiter);
     await callback(bridge, directory);
   } finally {
-    bridge.shutdown();
+    await bridge.shutdownAndWait();
     if (previousPythonPath === undefined) delete process.env.PYTHONPATH;
     else process.env.PYTHONPATH = previousPythonPath;
     await rm(directory, { force: true, recursive: true });

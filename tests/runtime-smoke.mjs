@@ -24,11 +24,17 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
   const managed = join(root, "managed");
   await mkdir(join(root, "voices"));
   const voice = join(root, "voices", "голос.mp3");
-  const task = action => api.manage(root, action, context.signal, (label, percent) => {
-    if (label !== "checkingFiles" || percent % 10 === 0) {
-      console.info(action, percent + "%", typeof label === "string" ? label : label.value);
+  async function task(action) {
+    let stage = action;
+    try {
+      await api.manage(root, action, context.signal, (label, percent) => {
+        stage = typeof label === "string" ? label : label.value;
+        if (stage !== "checkingFiles" || percent % 10 === 0) console.info(action, percent + "%", stage);
+      });
+    } catch (error) {
+      throw new Error(`${action} (${stage}): ${error.message}`, { cause: error });
     }
-  });
+  }
   await task("install");
   await task("verify");
   const bridge = new api.TtsBridge();
