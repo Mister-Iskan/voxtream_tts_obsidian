@@ -10,7 +10,7 @@ async function loadEnvironment(define = {}, plugins = []) {
   const bundle = await build({
     define, plugins, loader: { ".py": "text" },
     stdin: {
-      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types";',
+      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export { download } from "./install-process";',
       resolveDir: resolve(import.meta.dirname, "../src")
     },
     platform: "node", format: "esm", bundle: true, write: false
@@ -27,6 +27,38 @@ const api = await loadEnvironment({}, [{
     }));
   }
 }]);
+
+test("resumes a partial download, falls back to a fresh copy and still checks the digest", async (context) => {
+  const { temp } = await fixture(context);
+  const file = join(temp, "package");
+  const { download } = await loadEnvironment({}, [{
+    name: "interrupted-transfer",
+    setup(builder) {
+      builder.onResolve({ filter: /^child_process$/ }, () => ({ path: "curl", namespace: "fixture" }));
+      builder.onLoad({ filter: /.*/, namespace: "fixture" }, () => ({
+        contents: `
+          import { EventEmitter } from "node:events";
+          import { writeFileSync } from "node:fs";
+          let attempt = 0;
+          export function spawn(program, args) {
+            const process = new EventEmitter();
+            const resume = args.includes("--continue-at");
+            const file = args[args.indexOf("-o") + 1];
+            const code = [28, 33, 0, 28, 0][attempt++];
+            if (resume !== (attempt === 2 || attempt === 5)) throw new Error("Unexpected resume");
+            if (code !== 33) writeFileSync(file, code === 28 ? "a" : resume ? "bc" : "abc", { flag: resume ? "a" : "w" });
+            queueMicrotask(() => process.emit("close", code));
+            return process;
+          }
+        `
+      }));
+    }
+  }]);
+  const fetch = digest => download("https://example.invalid/package", file, digest, temp, context.signal);
+  await fetch("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+  await assert.rejects(fetch("0".repeat(64)), error => error.label === "checksumFailed");
+  assert.equal(await readFile(file, "utf8"), "abc");
+});
 
 test("selects only the native environment and matching interpreter and tools", async () => {
   const load = (platform, arch) => loadEnvironment({

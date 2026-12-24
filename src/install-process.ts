@@ -63,9 +63,27 @@ export function run(executable: string, args: string[], cwd: string, signal: Abo
 }
 
 export async function fetchFile(url: string, file: string, stage: string, signal: AbortSignal, maxBytes: number) {
-  await run(systemTool("curl"), ["-q", "--proto", "=https", "--proto-redir", "=https", "-fsSL",
-    "--retry", "2", "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "45",
-    "--max-filesize", String(maxBytes), "-o", file, url], stage, signal, "downloadFailed");
+  const request = (...options: string[]) => run(systemTool("curl"), [
+    "-q", "--proto", "=https", "--proto-redir", "=https", "-fsSL",
+    "--connect-timeout", "15", "--speed-limit", "1024", "--speed-time", "20",
+    "--max-filesize", String(maxBytes), ...options, "-o", file, url
+  ], stage, signal, "downloadFailed");
+  try {
+    await request();
+  } catch {
+    signal.throwIfAborted();
+    const partial = await lstat(file).catch(() => undefined);
+    if (partial && (!partial.isFile() || partial.size >= maxBytes)) throw new UiError("downloadFailed");
+    if (partial?.size) {
+      try {
+        await request("--continue-at", "-");
+      } catch {
+        await request();
+      }
+    } else {
+      await request("--retry", "1");
+    }
+  }
   if ((await lstat(file)).size > maxBytes) throw new UiError("downloadFailed");
 }
 

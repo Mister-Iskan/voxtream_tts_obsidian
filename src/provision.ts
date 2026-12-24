@@ -108,9 +108,17 @@ async function prepareModels(stage: string, signal: AbortSignal, progress: Progr
     await run(systemTool("tar"), ["-xf", file, "-C", directory], stage, signal, "extractFailed");
   }
   const cert = join(stage, "runtime", windows ? "Lib" : "lib/python3.13", "site-packages/certifi/cacert.pem");
+  const runPreparation = () => run(python, ["-I", "-B", "-X", "utf8", "-m", "tts_core", "--prepare"],
+    stage, signal, { key: "error", value: "VoXtream3 · --prepare" },
+    { ...setupEnv(stage), SSL_CERT_FILE: cert, DISABLE_SAFETENSORS_CONVERSION: "true" });
   progress({ key: "downloadFrom", value: "Hugging Face · VoXtream3" }, 65);
-  await run(python, ["-I", "-B", "-X", "utf8", "-m", "tts_core", "--prepare"],
-    stage, signal, { key: "error", value: "VoXtream3 · --prepare" }, { ...setupEnv(stage), SSL_CERT_FILE: cert });
+  try {
+    await runPreparation();
+  } catch {
+    signal.throwIfAborted();
+    progress({ key: "downloadFrom", value: "Hugging Face · VoXtream3 (2/2)" }, 65);
+    await runPreparation();
+  }
 }
 
 export async function provision(stage: string, signal: AbortSignal, progress: Progress): Promise<void> {
@@ -132,7 +140,7 @@ export async function provision(stage: string, signal: AbortSignal, progress: Pr
   await prepareNativeTools(stage, uv, python, signal, progress);
   progress({ key: "downloadFrom", value: "conda-forge · llama.cpp" }, 32);
   const llama = await installExtensions(stage, uv, helper, signal);
-  const core = join(temp, "voxtream_tts_core");
+  const core = join("temp", "voxtream_tts_core");
   const constraints = join(core, "constraints", platform.target + "-py313.txt");
   progress({ key: "downloadFrom", value: "PyPI · voxtream_tts_core" }, 38);
   await run(uv, ["pip", "install", "--python", python, "-c", constraints, llama, core],
