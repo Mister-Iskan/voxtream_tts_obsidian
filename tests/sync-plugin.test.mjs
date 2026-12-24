@@ -7,12 +7,19 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 
+const project = resolve(import.meta.dirname, "..");
+const manifest = JSON.parse(readFileSync(join(project, "manifest.json"), "utf8"));
+
+test("plugin ID follows Obsidian's manifest guidelines", () => {
+  assert.match(manifest.id, /^[a-z]+(?:-[a-z]+)*$/);
+  assert.doesNotMatch(manifest.id, /obsidian|plugin$/);
+});
+
 test("sync ships the module build and preserves settings and voices", (context) => {
-  const project = resolve(import.meta.dirname, "..");
   const scratch = mkdtempSync(join(tmpdir(), "voxtream-sync-"));
   context.after(() => rmSync(scratch, { recursive: true, force: true }));
   const source = join(scratch, "source");
-  const target = join(scratch, "plugins", "voxtream3-tts");
+  const target = join(scratch, "plugins", manifest.id);
   const syncScript = join(source, "scripts", "sync-plugin.mjs");
   mkdirSync(dirname(syncScript), { recursive: true });
   mkdirSync(join(target, "voices"), { recursive: true });

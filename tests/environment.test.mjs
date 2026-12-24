@@ -88,7 +88,7 @@ async function fixture(context) {
   const root = join(temp, "VoXtream3");
   const managed = join(root, "managed");
   const voices = join(root, "voices");
-  const plugin = join(temp, "vault/plugins/voxtream3-tts");
+  const plugin = join(temp, "vault/plugins/voxtream-tts");
   const legacy = join(plugin, "voices");
   await mkdir(legacy, { recursive: true });
   await mkdir(voices, { recursive: true });

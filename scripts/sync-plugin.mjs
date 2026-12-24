@@ -6,10 +6,10 @@ import { basename, dirname, join, resolve } from "node:path";
 const root = resolve(import.meta.dirname, "..");
 const manifest = JSON.parse(readFileSync(join(root, "manifest.json"), "utf8"));
 const configuredTarget = process.env.OBSIDIAN_PLUGIN_DIR;
-if (!configuredTarget) throw new Error("Укажите OBSIDIAN_PLUGIN_DIR для нового плагина voxtream3-tts.");
+if (!configuredTarget) throw new Error(`Укажите OBSIDIAN_PLUGIN_DIR для плагина ${manifest.id}.`);
 const target = resolve(configuredTarget);
 if (basename(target) !== manifest.id || basename(dirname(target)) !== "plugins" || target === root) {
-  throw new Error("Папка назначения должна быть plugins/voxtream3-tts; оригинальный плагин не перезаписывается.");
+  throw new Error(`Папка назначения должна быть plugins/${manifest.id}; оригинальный плагин не перезаписывается.`);
 }
 
 function rejectSymlink(path) {

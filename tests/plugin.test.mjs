@@ -61,7 +61,7 @@ function createPlugin() {
   const plugin = new Plugin();
   plugin.saveData = async () => {};
   plugin.app = { workspace: workspace("Выделенный текст"), vault: { adapter: new FileSystemAdapter() } };
-  plugin.manifest = { dir: ".obsidian/plugins/voxtream3-tts" };
+  plugin.manifest = { dir: ".obsidian/plugins/voxtream-tts" };
   return plugin;
 }
 

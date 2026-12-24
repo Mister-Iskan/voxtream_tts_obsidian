@@ -4,11 +4,32 @@
 
 VoXtream3 TTS reads selected text from Markdown notes and PDFs aloud in Obsidian. Speech is generated locally on your computer. The plugin runs inside Obsidian, not as a standalone app or web server.
 
-You can use `voxtream3-tts` alongside the original narrator plugin. They have separate IDs and settings.
+You can use `voxtream-tts` alongside the original narrator plugin. They have separate IDs and settings.
 
 **Components:** [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) and [yt_cut](https://github.com/Mister-Iskan/yt_cut).
 
-**Target platforms:** macOS on Apple silicon (ARM64) and Windows x64. The plugin has not yet been submitted to the Obsidian Community directory.
+**Target platforms:** macOS on Apple silicon (ARM64) and Windows x64.
+
+## Network access
+
+**Reading aloud works offline** once the local environment is ready. The plugin sends the selected text to a Python process on your computer. It does not upload your notes, voice samples, or generated speech.
+
+- **Install and Repair.** After you confirm, the plugin downloads several gigabytes and installs the runtime locally. It checks for **10 GB of free space** before starting. GitHub hosts the TTS core, YouTube cutter, Python, uv, and other tools. PyPI, conda-forge, and npm supply dependencies and audio tools. Hugging Face and GitHub supply model weights and language resources, including NLTK data. PyThaiNLP may also contact `pythainlp.org` for Thai language resources.
+- **Voice from YouTube.** When you click **Save MP3**, the cutter sends the video ID to YouTube to get the audio stream URL and downloads audio from `googlevideo.com`. It trims and encodes the clip locally. The voice name you enter is used only as a local file name.
+
+## Files outside the vault
+
+The plugin stores the runtime and voice samples outside your vault so all vaults on the same device can share them without syncing gigabytes of data.
+
+| Platform | Data folder |
+|---|---|
+| macOS | `~/Library/Application Support/VoXtream3/` |
+| Windows | `%LOCALAPPDATA%\VoXtream3\` |
+
+- `managed/` contains Python, the TTS core, the cutter, audio tools, models, dictionaries, caches, and temporary files.
+- `voices/` contains your custom MP3s and saved YouTube clips. The selected file name is saved in the vault’s plugin settings and may sync, but the MP3 itself stays outside the vault.
+
+To free disk space, choose **Settings → VoXtream3 TTS → Local environment → Remove…** before uninstalling the plugin. This removes `managed/` for **all vaults on this device** and keeps `voices/`. Uninstalling the plugin in Obsidian alone does not delete either folder.
 
 ## License
 
