@@ -2,9 +2,13 @@
 
 [Русская версия](README.ru.md)
 
-VoXtream3 TTS reads selected text from Markdown notes and PDFs aloud in Obsidian. Speech is generated locally on your computer. The plugin runs inside Obsidian, not as a standalone app or web server.
+VoXtream3 TTS reads selected text from Markdown notes and PDFs aloud in Obsidian. Speech synthesis runs **locally on your CPU**. After setup, you can read offline without a dedicated GPU.
 
-You can use `voxtream-tts` alongside the original narrator plugin. They have separate IDs and settings.
+- **Built-in voices:** Choose a male or female voice and start reading without providing a recording.
+- **Voice cloning:** Use 3–20 seconds of clear speech from an MP3 or a YouTube clip. The plugin processes the sample locally. Only use voices you have permission to clone.
+- **RAM usage:** On a MacBook Air (M4, 16 GB), peak memory use was **3.8 GB for Russian** and **4.2 GB for English**. We measured the Python process alone while loading the model and preparing the built-in male voice. These figures exclude Obsidian and are not minimum requirements.
+
+The plugin runs inside Obsidian, not as a standalone app or web server. You can use `voxtream-tts` alongside the original narrator plugin. They have separate IDs and settings.
 
 **Components:** [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) and [yt_cut](https://github.com/Mister-Iskan/yt_cut).
 
