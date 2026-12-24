@@ -60,7 +60,7 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
       await api.manage(root, action, context.signal, (label, percent) => {
         stage = typeof label === "string" ? label : label.value;
         if (stage !== "checkingFiles" || percent % 10 === 0) console.info(action, percent + "%", stage);
-      });
+      }, process.platform === "win32" ? "ru" : "en");
     } catch (error) {
       throw new Error(`${action} (${stage}): ${error.message}`, { cause: error });
     }

@@ -158,6 +158,16 @@ test("the model loading notice points to the last safe report and cancellation p
   assert.equal(plugin.lastReport, report);
 });
 
+test("Russian model failures identify the tagger without exposing the Windows profile", () => {
+  const failure = processFailure({ key: "error", value: "VoXtream3 · ru" }, [
+    'File "C:\\Users\\Профиль\\voxtream_backend.py", line 76',
+    'File "C:\\Users\\Профиль\\rupostagger.py", line 63',
+    "ValueError: Error opening model file 'C:\\Users\\Профиль\\rupostagger.model'"
+  ].join("\n"), 1);
+  assert.match(failure.detail, /RUAccent.*ValueError.*rupostagger\.py:63/);
+  assert.doesNotMatch(failure.detail, /Users|Профиль|rupostagger\.model/);
+});
+
 test("a failed installation shows the exact report before copying; denied access selects it instead", async context => {
   const plugin = createPlugin();
   const tab = new VoXtreamSettingsTab(plugin.app, plugin);

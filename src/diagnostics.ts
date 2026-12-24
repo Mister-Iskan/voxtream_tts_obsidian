@@ -17,6 +17,7 @@ export function modelProblem(text: string): string | undefined {
 }
 
 const causes: [RegExp, string][] = [
+  [/[\\/]rupostagger\.py", line \d+|Error opening model file [^\r\n]*rupostagger\.model/i, "RUAccent tagger failed"],
   [/LocalEntryNotFoundError/i, "Model file unavailable"],
   [/text is empty after cleanup/i, "Empty text after cleanup"],
   [/word exceeds the phoneme budget/i, "Word exceeds phoneme budget"],
@@ -44,7 +45,7 @@ function diagnostic(text: string): string {
   const status = text.match(/(?:HTTP(?:\/[\d.]+)?[ :]+|returned error: |status code ['"]?)([45]\d\d)\b|([45]\d\d) (?:Client|Server) Error/i);
   const system = text.match(/\b(?:WinError|Errno) -?\d{1,10}\b/);
   const native = text.match(/\b0x[cC]0000[\da-fA-F]{3}\b/);
-  const frame = [...text.matchAll(/[\\/](backend|assets|voxtream_backend|voxtream_bootstrap|speaker_encoder|prepare_environment|runner|generator|runtime|llama_cpp)\.py", line (\d{1,6})\b/g)].at(-1);
+  const frame = [...text.matchAll(/[\\/](backend|assets|voxtream_backend|voxtream_bootstrap|speaker_encoder|prepare_environment|runner|generator|runtime|llama_cpp|ruaccent|rupostagger|rule_accent_engine|accent_model|omograph_model|stress_usage_model|yo_homograph_model)\.py", line (\d{1,6})\b/g)].at(-1);
   return [cause, exception, status && "HTTP " + (status[1] ?? status[2]), system?.[0], native?.[0],
     frame && frame[1] + ".py:" + frame[2]].filter(Boolean).join(" · ");
 }
