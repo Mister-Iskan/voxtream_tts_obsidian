@@ -2,7 +2,7 @@ import { spawn } from "child_process";
 import { createHash } from "crypto";
 import { createReadStream } from "fs";
 import { lstat, readFile } from "fs/promises";
-import { join } from "path";
+import { join, relative, sep } from "path";
 import { pipeline } from "stream/promises";
 import { runtimePaths, systemTool } from "./device";
 import { Label, UiError } from "./messages";
@@ -60,6 +60,11 @@ export function run(executable: string, args: string[], cwd: string, signal: Abo
       else reject(new UiError(message));
     });
   });
+}
+
+export function extract(stage: string, file: string, directory: string, signal: AbortSignal, ...entries: string[]) {
+  const local = (path: string) => relative(stage, path).split(sep).join("/");
+  return run(systemTool("tar"), ["-xf", local(file), "-C", local(directory), ...entries], stage, signal, "extractFailed");
 }
 
 export async function fetchFile(url: string, file: string, stage: string, signal: AbortSignal, maxBytes: number) {

@@ -1,7 +1,6 @@
 import { chmod, copyFile, cp, mkdir, rm } from "fs/promises";
 import { basename, join } from "path";
-import { systemTool } from "./device";
-import { download, run } from "./install-process";
+import { download, extract, run } from "./install-process";
 import { Label, UiError } from "./messages";
 
 const wheels = {
@@ -57,8 +56,7 @@ export async function prepareNativeTools(
       await download(url, archive, "sha512-" + digest, stage, signal);
       await mkdir(folder);
       const name = (index === 0 ? "ffmpeg" : "ffprobe") + suffix;
-      await run(systemTool("tar"), ["-xzf", archive, "-C", folder, "package/" + name],
-        stage, signal, "extractFailed");
+      await extract(stage, archive, folder, signal, "package/" + name);
       await copyFile(join(folder, "package", name), join(bin, name));
     }
     const wheelRoot = join(temporary, "wheels");

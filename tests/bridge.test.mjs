@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
+import { execFileSync } from "node:child_process";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { delimiter, join, resolve } from "node:path";
@@ -20,7 +21,7 @@ from pathlib import Path
 assert Path(sys.argv[0]).name == '__main__.py'
 assert sys.flags.safe_path
 assert sys.argv[1] == '--voices-dir' and len(sys.argv) == 3
-assert Path(sys.argv[2]).resolve() == Path.cwd() / 'voices'
+assert Path(sys.argv[2]).resolve() == Path.cwd().resolve() / 'voices'
 
 def send(value):
     line = json.dumps(value) + "\\n"
@@ -83,13 +84,21 @@ async function withBridge(callback, onModelState) {
   const bridge = new TtsBridge(onModelState);
   const previousPythonPath = process.env.PYTHONPATH;
   try {
+    await mkdir(join(directory, "voices"));
     const modules = join(directory, "modules");
     const core = join(modules, "tts_core");
     await mkdir(core, { recursive: true });
     await writeFile(join(core, "__init__.py"), "");
     await writeFile(join(core, "__main__.py"), fixture);
     process.env.PYTHONPATH = [modules, previousPythonPath].filter(Boolean).join(delimiter);
-    await callback(bridge, directory);
+    try {
+      await callback(bridge, directory);
+    } catch (error) {
+      execFileSync(python, ["-X", "utf8", "-P", "-m", "tts_core", "--voices-dir", join(directory, "voices")], {
+        cwd: directory, input: "", timeout: 5000
+      });
+      throw error;
+    }
   } finally {
     await bridge.shutdownAndWait();
     if (previousPythonPath === undefined) delete process.env.PYTHONPATH;

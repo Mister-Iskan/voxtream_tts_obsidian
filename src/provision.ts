@@ -1,7 +1,7 @@
 import { chmod, mkdir, rename, rm, writeFile } from "fs/promises";
 import { basename, join } from "path";
-import { runtimePaths, systemTool } from "./device";
-import { download, fetchFile, run, setupEnv } from "./install-process";
+import { runtimePaths } from "./device";
+import { download, extract, fetchFile, run, setupEnv } from "./install-process";
 import type { Label } from "./messages";
 import { prepareNativeTools } from "./native-tools";
 import prepare from "./prepare_environment.py";
@@ -55,15 +55,13 @@ async function bootstrap(stage: string, signal: AbortSignal, progress: Progress)
   const uvArchive = join(temp, platform.uv);
   const cpython = "cpython-3.13.11%2B20260127-" + platform.python + "-install_only_stripped.tar.gz";
   const pythonArchive = join(temp, "python.tar.gz");
-  const extract = (file: string, directory: string, ...args: string[]) =>
-    run(systemTool("tar"), ["-xf", file, "-C", directory, ...args], stage, signal, "extractFailed");
 
   progress({ key: "downloadFrom", value: "GitHub · uv" }, 2);
   await download("https://github.com/astral-sh/uv/releases/download/0.9.28/" + platform.uv,
     uvArchive, platform.uvHash, stage, signal);
-  if (windows) await extract(uvArchive, temp, "uv.exe");
+  if (windows) await extract(stage, uvArchive, temp, signal, "uv.exe");
   else {
-    await extract(uvArchive, temp, "--strip-components=1", "uv-aarch64-apple-darwin/uv");
+    await extract(stage, uvArchive, temp, signal, "--strip-components=1", "uv-aarch64-apple-darwin/uv");
     await chmod(uv, 0o755);
   }
   progress({ key: "downloadFrom", value: "GitHub · Python 3.13" }, 6);
@@ -73,7 +71,7 @@ async function bootstrap(stage: string, signal: AbortSignal, progress: Progress)
   for (const name of ["runtime", "cutter"]) {
     const folder = join(stage, name);
     await mkdir(folder);
-    await extract(pythonArchive, folder, "--strip-components=1");
+    await extract(stage, pythonArchive, folder, signal, "--strip-components=1");
   }
   return uv;
 }
@@ -105,7 +103,7 @@ async function prepareModels(stage: string, signal: AbortSignal, progress: Progr
     await mkdir(directory, { recursive: true });
     await download("https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/" + name + ".zip",
       file, hash, stage, signal);
-    await run(systemTool("tar"), ["-xf", file, "-C", directory], stage, signal, "extractFailed");
+    await extract(stage, file, directory, signal);
   }
   const cert = join(stage, "runtime", windows ? "Lib" : "lib/python3.13", "site-packages/certifi/cacert.pem");
   const runPreparation = () => run(python, ["-I", "-B", "-X", "utf8", "-m", "tts_core", "--prepare"],
@@ -149,7 +147,7 @@ export async function provision(stage: string, signal: AbortSignal, progress: Pr
   const cut = join(temp, "yt_cut");
   await run(uv, ["pip", "install", "--python", cutter.python, "-r", join(cut, "requirements.txt")],
     stage, signal, { key: "error", value: "uv · yt_cut" });
-  await run(cutter.python, ["-E", "-s", "-B", join(cut, "build_release.py")], stage, signal, "launchFailed");
+  await run(cutter.python, ["-E", "-s", "-B", "-X", "utf8", join(cut, "build_release.py")], stage, signal, "launchFailed");
   await rename(join(cut, "dist/youtube-audio-cutter.pyz"), cutter.archive);
   await rm(join(temp, "uv-cache"), { recursive: true, force: true });
   await prepareModels(stage, signal, progress);

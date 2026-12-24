@@ -23,7 +23,7 @@ flags = sys.argv[1:]
 assert flags[:2] == ["--json", "--mono-48k"]
 assert flags[4:] == ["--", "https://youtu.be/YE7VzlLtp-4", "65.250", "69.250"]
 directory = pathlib.Path(flags[flags.index("--output-dir") + 1])
-assert directory.resolve() == pathlib.Path.cwd()
+assert directory.samefile(pathlib.Path.cwd())
 `;
 
 async function fixture(context, body) {
