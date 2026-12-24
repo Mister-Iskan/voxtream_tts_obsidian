@@ -1,30 +1,38 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { execFileSync } from "node:child_process";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import { pathToFileURL } from "node:url";
 import { build } from "esbuild";
 
-test("provision on this device, synthesize offline and uninstall without losing voices", { skip: process.env.VOXTREAM3_LIVE !== "1", timeout: 7_200_000 }, async (context) => {
+test("install, synthesize offline, cut MP3 and uninstall without losing voices", { skip: process.env.VOXTREAM3_LIVE !== "1", timeout: 7_200_000 }, async (context) => {
   const project = resolve(import.meta.dirname, "..");
-  const bundle = await build({
+  const root = await mkdtemp(join(tmpdir(), "tts тест "));
+  context.after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
+  const bundle = join(root, "smoke.mjs");
+  await build({
     stdin: {
-      contents: 'export * from "./environment"; export * from "./tts-bridge"; export * from "./languages";',
+      contents: 'export * from "./environment"; export * from "./tts-bridge"; export * from "./languages"; export { runtimePaths } from "./device";',
       resolveDir: join(project, "src")
     },
     loader: { ".py": "text" },
-    platform: "node", format: "esm", bundle: true, write: false
+    platform: "node", format: "esm", bundle: true, outfile: bundle
   });
-  const api = await import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
-  const root = await mkdtemp(join(tmpdir(), "tts тест "));
-  context.after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
+  const api = await import(pathToFileURL(bundle));
+  const managed = join(root, "managed");
   await mkdir(join(root, "voices"));
   const voice = join(root, "voices", "голос.mp3");
-  await writeFile(voice, "keep");
-  const task = action => api.manage(root, action, context.signal, () => {});
+  const task = action => api.manage(root, action, context.signal, (label, percent) => {
+    if (label !== "checkingFiles" || percent % 10 === 0) {
+      console.info(action, percent + "%", typeof label === "string" ? label : label.value);
+    }
+  });
   await task("install");
   await task("verify");
   const bridge = new api.TtsBridge();
+  const packets = [];
   context.signal.addEventListener("abort", () => bridge.shutdown(), { once: true });
   try {
     for (const language of ["en", "ru", "he"]) {
@@ -35,17 +43,27 @@ test("provision on this device, synthesize offline and uninstall without losing 
       }, {
         onStarted() {},
         onAudio(packet) {
+          packets.push(packet);
           bytes += packet.bytes.length;
           bridge.consumed(packet.requestId);
         }
       });
       assert.ok(bytes > 0, "No PCM for " + language);
-      context.diagnostic(`${language}: ${bytes} PCM bytes`);
+      console.info(language, bytes, "PCM bytes");
     }
   } finally {
     await bridge.shutdownAndWait();
   }
+  const { cutter } = api.runtimePaths(managed);
+  const rate = packets[0].sampleRate;
+  assert.ok(packets.every(packet => packet.sampleRate === rate));
+  const pcm = join(root, "sample.pcm");
+  await writeFile(pcm, Buffer.concat(packets.map(packet => packet.bytes), 4 * rate * 2));
+  execFileSync(cutter.python, [
+    "-I", "-B", "-X", "utf8", join(project, "tests/cutter_smoke.py"), cutter.archive, pcm, String(rate), voice
+  ], { cwd: root, env: cutter.env, timeout: 60_000 });
+  const original = await readFile(voice);
   await task("remove");
-  await assert.rejects(readFile(join(root, "managed/installation.json")), { code: "ENOENT" });
-  assert.equal(await readFile(voice, "utf8"), "keep");
+  await assert.rejects(stat(managed), { code: "ENOENT" });
+  assert.deepEqual(await readFile(voice), original);
 });

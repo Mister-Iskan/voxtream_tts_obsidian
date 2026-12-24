@@ -1,0 +1,48 @@
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**/*.md"]
+  pull_request:
+    paths-ignore: ["**/*.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows x64
+    if: github.event.repository.private == false
+    runs-on: windows-latest
+    timeout-minutes: 130
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        id: python
+        with:
+          python-version: "3.13"
+      - name: Install plugin dependencies
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Typecheck and build plugin
+        run: npm run build
+      - name: Run plugin tests
+        env:
+          TEST_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: npm test
+      - name: Install from scratch, verify, synthesize, cut MP3 and uninstall
+        if: github.event_name != 'pull_request'
+        env:
+          VOXTREAM3_LIVE: "1"
+        run: npm run test:runtime
