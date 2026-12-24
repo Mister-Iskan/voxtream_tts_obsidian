@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, readFile, rename, rm, statfs, writeFile } from "fs/promises";
 import { basename, isAbsolute, join } from "path";
+import { setTimeout as delay } from "timers/promises";
 import { version } from "../manifest.json";
 import { cachedBytes, checkRoot, installation, lease, modelCache, owner, runtimePaths } from "./device";
+import { systemCode } from "./diagnostics";
 import { run, sha256 } from "./install-process";
 import type { LanguageCode } from "./languages";
 import { Label, UiError } from "./messages";
@@ -33,14 +35,37 @@ async function verify(directory: string, checksum: string, signal: AbortSignal, 
 async function checkTools(directory: string, signal: AbortSignal, progress: Progress) {
   progress("checkingTools", 96);
   const { python, cutter, env } = runtimePaths(directory);
-  const check = (program: string, ...args: string[]) =>
-    run(program, args, directory, signal, { key: "startupFailed", value: basename(program) }, env);
+  const check = async (program: string, ...args: string[]) => {
+    const label = { key: "startupFailed", value: basename(program) } as const;
+    try {
+      await run(program, args, directory, signal, label, env);
+    } catch (error) {
+      const code = systemCode(error);
+      if (!code) throw error;
+      throw new UiError(label, code);
+    }
+  };
   await check(python, "-I", "-B", "-m", "tts_core", "--help");
   await check(cutter.python, "-I", "-B", "-c", "import requests, yt_dlp");
   await check(cutter.python, "-I", "-B", cutter.archive, "--version");
   for (const tool of ["ffmpeg", "ffprobe", "node", "espeak-ng"]) {
     const executable = process.platform === "win32" ? tool + ".exe" : tool;
     await check(join(directory, "bin", executable), tool.startsWith("ff") ? "-version" : "--version");
+  }
+}
+
+async function moveEnvironment(source: string, target: string, step: "backup" | "activate" | "restore") {
+  const waits = [100, 200, 400, 800, 1600, 3200];
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await rename(source, target);
+    } catch (error) {
+      const code = systemCode(error);
+      if (process.platform !== "win32" || attempt >= waits.length || !["EPERM", "EBUSY", "EACCES"].includes(code)) {
+        throw new UiError("checkFolder", [step, "rename", code].filter(Boolean).join(" · "));
+      }
+      await delay(waits[attempt]);
+    }
   }
 }
 
@@ -86,16 +111,19 @@ export async function manage(root: string, task: Task, signal: AbortSignal, prog
       await rm(join(stage, "temp"), { recursive: true, maxRetries: 3 });
       await mkdir(join(stage, "temp"));
       await checkTools(stage, signal, progress);
+      progress("environment", 97);
       if (installation(root)?.checks !== current?.checks) throw new UiError("refresh");
       await writeFile(join(stage, "installation.json"), JSON.stringify({ owner, version, bytes, checks }), { flag: "wx" });
+      progress(task, 98);
       signal.throwIfAborted();
-      if (current) await rename(target, previous);
+      if (current) await moveEnvironment(target, previous, "backup");
       try {
-        await rename(stage, target);
+        await moveEnvironment(stage, target, "activate");
       } catch (error) {
-        if (current) await rename(previous, target);
+        if (current) await moveEnvironment(previous, target, "restore");
         throw error;
       }
+      progress("installed", 99);
       if (current) await rm(previous, { recursive: true, maxRetries: 3 });
       await rm(modelCache(root), { recursive: true, force: true, maxRetries: 3 });
       progress("ready", 100);

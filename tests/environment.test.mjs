@@ -19,7 +19,7 @@ async function loadEnvironment(define = {}, plugins = []) {
   return import("data:text/javascript;base64," + Buffer.from(bundle.outputFiles[0].text).toString("base64"));
 }
 
-const api = await loadEnvironment({}, [{
+const fixtureProvision = {
   name: "local-environment-fixture",
   setup(builder) {
     builder.onResolve({ filter: /^\.\/provision$/ }, () => ({ path: "provision", namespace: "fixture" }));
@@ -27,7 +27,8 @@ const api = await loadEnvironment({}, [{
       contents: "export const supported = true, requiredGB = 0; export const provision = (...args) => globalThis.prepareFixture(...args);"
     }));
   }
-}]);
+};
+const api = await loadEnvironment({}, [fixtureProvision]);
 
 test("resumes a partial download, falls back to a fresh copy and still checks the digest", async (context) => {
   const { temp } = await fixture(context);
@@ -259,6 +260,71 @@ async function prepareFixture(source, signal, progress) {
   await mkdir(join(source, "temp"));
   await writeFile(join(source, "temp/bytes"), "4096");
 }
+
+test("Windows retries a locked directory, restores a failed repair and identifies blocked tools", async context => {
+  const { root, managed } = await fixture(context);
+  let installs = 0;
+  let moves = 0;
+  let checks = 0;
+  let failure = "";
+  globalThis.prepareFixture = (...args) => {
+    installs++;
+    return prepareFixture(...args);
+  };
+  globalThis.moveFixture = async (source, target) => {
+    if (target === managed && !source.endsWith("-previous")) {
+      moves++;
+      if (moves === 1 || failure === "rename") {
+        throw Object.assign(new Error("private path"), { code: "EPERM", syscall: "rename" });
+      }
+    }
+    return rename(source, target);
+  };
+  globalThis.checkFixture = program => {
+    checks++;
+    if (failure === "spawn" && program.endsWith("ffmpeg.exe")) {
+      throw Object.assign(new Error("private path"), { code: "EPERM", syscall: "spawn " + program });
+    }
+  };
+  context.after(() => {
+    delete globalThis.prepareFixture;
+    delete globalThis.moveFixture;
+    delete globalThis.checkFixture;
+  });
+  const windows = await loadEnvironment({ "process.platform": '"win32"' }, [fixtureProvision, {
+    name: "windows-locks",
+    setup(builder) {
+      builder.onResolve({ filter: /^(fs\/promises|child_process|timers\/promises)$/ },
+        args => ({ path: args.path, namespace: "locks" }));
+      builder.onLoad({ filter: /.*/, namespace: "locks" }, ({ path }) => ({
+        contents: {
+          "fs/promises": 'export * from "node:fs/promises"; export const rename = globalThis.moveFixture;',
+          "child_process": `
+            import { EventEmitter } from "node:events";
+            import { PassThrough } from "node:stream";
+            export function spawn(program) {
+              globalThis.checkFixture(program);
+              const child = new EventEmitter();
+              child.stderr = new PassThrough();
+              queueMicrotask(() => child.emit("close", 0));
+              return child;
+            }`,
+          "timers/promises": 'export const setTimeout = async () => {};'
+        }[path]
+      }));
+    }
+  }]);
+  const task = action => windows.manage(root, action, context.signal, () => {});
+  await task("install");
+  assert.deepEqual([installs, moves, checks], [1, 2, 7]);
+  await writeFile(join(managed, "cache/old"), "original");
+  failure = "rename";
+  await assert.rejects(task("repair"), error => /rename.*EPERM/.test(error.detail) && !error.message.includes("private"));
+  assert.equal(await readFile(join(managed, "cache/old"), "utf8"), "original");
+  failure = "spawn";
+  await assert.rejects(task("verify"), error => /ffmpeg\.exe.*EPERM/.test(error.message) && !error.message.includes(root));
+  assert.deepEqual((await readdir(root)).sort(), ["managed", "voices"]);
+});
 
 test("install, verify, failed repair, repair and uninstall preserve voices", { skip: process.platform !== "darwin" }, async (context) => {
   const { root, managed, voices, task } = await fixture(context);
