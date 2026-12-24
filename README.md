@@ -1,58 +1,82 @@
-# VoXtream3 TTS для Obsidian
+# VoXtream3 TTS for Obsidian
 
-Отдельный плагин `voxtream3-tts`. Читает выделение в Markdown и PDF через локальный VoXtream3. Можно установить рядом с исходным диктором: идентификатор и настройки у плагинов разные. Это не системное приложение и не веб-сервер.
+[Русская версия](README.ru.md)
 
-Компоненты: [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) и [yt_cut](https://github.com/Mister-Iskan/yt_cut).
+VoXtream3 TTS reads selected text from Markdown notes and PDFs aloud in Obsidian. Speech is generated locally on your computer. The plugin runs inside Obsidian, not as a standalone app or web server.
 
-Целевые платформы — macOS Apple Silicon (ARM64) и Windows x64. В Obsidian Community Plugins плагин пока не подан.
+You can use `voxtream3-tts` alongside the original narrator plugin. They have separate IDs and settings.
 
-## Лицензия
+**Components:** [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) and [yt_cut](https://github.com/Mister-Iskan/yt_cut).
 
-Код плагина — [MIT](LICENSE). Для [стороннего кода в сборке](THIRD_PARTY_NOTICES.txt), компонентов окружения и моделей действуют их собственные лицензии. [Веса VoXtream3](https://huggingface.co/herimor/voxtream3) распространяются по [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+**Target platforms:** macOS on Apple silicon (ARM64) and Windows x64. The plugin has not yet been submitted to the Obsidian Community directory.
 
-## Использование
+## License
 
-- В основном окне Obsidian выделите текст в Markdown или в текстовом слое PDF. Нажмите иконку диктора слева, Play на нижней панели или команду **Озвучить выделение**.
-- При ручном включении диктора плагин в фоне загружает модель с выбранным языком и голосом. Тестовая фраза не попадает в плеер. Читать можно и до завершения загрузки: запрос озвучки использует тот же Python-процесс, если путь к окружению не изменился. При открытии Obsidian модель не загружается автоматически. При выключении диктора модель выгружается, а панель скрывается.
-- На панели диктора видно, загружена ли модель. После первого аудиопакета статус меняется на **Модель загружена**. Пауза и **Стоп** не выгружают модель.
-- Кнопка **⏻ Выгрузить модель** останавливает чтение и освобождает память, не отключая диктора. Выделите текст и нажмите **▶**, чтобы снова загрузить модель и начать чтение. Без новых запросов модель выгружается через пять минут простоя.
-- На панели также можно перейти к следующему фрагменту и изменить скорость или громкость. Новое выделение с запуском озвучки заменяет прежнее чтение. Панель можно скрыть в настройках.
-- **Темп речи, слогов/с** задаёт модели целевой темп синтеза от 2 до 6 (по умолчанию 4) со следующей озвучки. **Скорость воспроизведения** меняет уже готовый звук от 1× до 2×, в том числе во время чтения, не повышая тон.
-- Есть два встроенных тембра и свой голос. Для своего тембра выберите **Голос → Свой MP3**, нажмите **Добавить голос**, скопируйте MP3 с 3–20 секундами чистой речи в открывшуюся папку и выберите файл в списке. Образцы не копируются при синхронизации.
+The plugin code is licensed under [MIT](LICENSE). [Third-party code in the bundle](THIRD_PARTY_NOTICES.txt), runtime components, and models have their own licenses. The [VoXtream3 model weights](https://huggingface.co/herimor/voxtream3) are licensed under [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 
-## Голос из YouTube
+## Usage
 
-Откройте настройки **VoXtream3 TTS → Голос из YouTube**, вставьте ссылку, введите начало и конец отрывка и нажмите **Сохранить MP3**. Поле **Название голоса** задаёт имя файла. Если оставить его пустым, плагин использует автоматическое имя. Для голоса нужен отрывок от 3 до 20 секунд. Сохранённый файл появится в списке **Голос → Свой MP3**. Плагин оставляет текущий голос выбранным.
+Select text in a Markdown note or a PDF with a text layer in the main Obsidian window. Click the speaker icon in the left ribbon, press **▶** on the narrator panel at the bottom, or run **Read selection aloud** from the command palette.
 
-Во время сохранения видны этап обработки и полоса прогресса. Процент рядом со скачиванием относится к байтам отрывка, а не ко всему ролику. Кнопка **Отменить** останавливает задачу. Если сеть не отвечает, плагин прекращает попытки через 100 секунд.
+- **Playback controls.** Skip to the next segment, change the speed, or adjust the volume from the narrator panel. Starting a new selection replaces the current reading. You can hide the panel in settings.
+- **Speech rate (syllables per second)** sets the target pace for the next reading. Choose a value from 2 to 6. The default is 4.
+- **Playback speed** changes the speed of audio that has already been generated. You can adjust it from 1× to 2× during playback without raising the pitch.
+- **Voice.** Choose one of two built-in voices or select **Voice → Custom MP3**. Click **Add voice**, copy an MP3 with 3–20 seconds of clear speech into the folder that opens, then select the file from the list. Voice samples are not copied when the plugin is synced.
 
-Внизу настроек раскройте **Разработчикам → Журнал YouTube-каттера**. В журнале хранятся последние 50 событий текущего сеанса, включая повторы и ошибки. После закрытия настроек они остаются доступны до перезагрузки плагина или нажатия **Очистить**.
+### Loading and unloading the model
 
-В управляемом окружении каттер уже установлен. При использовании внешнего Python нужны отдельный [youtube-audio-cutter](../yt_cut/README.md) версии 0.1.0, FFmpeg с ffprobe и Node.js. Плагин проверяет длительность MP3 по полю `durationMs` до добавления голоса. Используйте ролики, которые вам разрешено скачивать.
+Opening Obsidian does not load the model. When you manually enable the narrator, the plugin loads the model in the background using the selected language and voice. It does not play the test phrase. You can start reading before loading finishes. The plugin reuses the same Python process unless the environment path changes.
 
-## Как работает
+The panel shows **Model loaded** once the first audio packet arrives. Pausing or stopping playback keeps the model in memory. The plugin unloads it after five minutes of inactivity.
 
-Obsidian извлекает выделение → отправляет исходный текст по JSONL в дочерний Python-процесс → Python очищает Markdown и переносы и делит текст на адаптивные фрагменты → VoXtream3 выдаёт PCM по мере синтеза. Плеер ставит готовые пакеты подряд по часам Web Audio, не дожидаясь окончания предыдущего. Числа передаются как есть: числительные и ударения обрабатывает встроенный фронтенд VoXtream3.
+Click **⏻ Unload model** to stop reading and free memory without disabling the narrator. Select some text and press **▶** to reload the model and start reading. Disabling the narrator also unloads the model and hides the panel.
 
-В настройках два независимых выбора из 80 языков VoXtream3:
+## Voice from YouTube
 
-- **Язык интерфейса** меняет настройки и панель диктора без перезапуска. В режиме «Автоматически» используется язык Obsidian, а если он не поддерживается — английский. Переводы встроены в плагин и работают без интернета. Кроме русского и английского, переводы подготовлены с помощью машинного перевода и могут содержать неточности.
-- **Язык текста → Автоматически** выбирает при запуске первый поддерживаемый язык из списка языков ОС. Если не подходит ни один, используется язык Obsidian, затем английский. Это не распознавание языка выделенного фрагмента. Новые установки используют автоматический режим; ранее выбранный язык сохраняется.
+1. Open **Settings → VoXtream3 TTS → Voice from YouTube** and paste a YouTube link. Only use videos you have permission to download.
+2. Enter the start and end times for a clip of 3–20 seconds. **Voice name** sets the MP3 file name. Leave it blank to generate a name automatically.
+3. Click **Save MP3**. The new file appears under **Voice → Custom MP3**. Your current voice stays selected until you choose another one.
 
-Языковые модули входят в локальное окружение и подключаются по языку озвучки при загрузке модели или первом чтении. Например, для иврита используется Renikud, для арабского — CATT, для тайского — PyThaiNLP и ThaiG2P, для русского — RUAccent. Отдельно скачивать их в Obsidian не нужно.
+The progress bar shows the current processing stage. The download percentage refers to the bytes in the clip, not the entire video. Click **Cancel** to stop. If the network stops responding, the plugin gives up after 100 seconds.
 
-При установке ядро подготавливает модели и проверяет синтез для поддерживаемых языков. Для выборочной подготовки во внешнем Python укажите коды нужных языков в том же окружении Python.
+Open **For developers → YouTube cutter log** at the bottom of the settings tab to see the last 50 events in the current session, including retries and errors. Closing settings does not clear the log. It stays available until you reload the plugin or click **Clear log**.
+
+The managed environment includes the cutter. If you use an external Python environment, you also need [youtube-audio-cutter](https://github.com/Mister-Iskan/yt_cut) 0.1.0, FFmpeg with ffprobe, and Node.js. The plugin checks the MP3 duration reported in `durationMs` before adding the voice.
+
+## How it works
+
+Obsidian sends the original selection to a Python child process as a JSONL command. Python can strip Markdown formatting and join lines before splitting the text into segments. VoXtream3 streams PCM audio as it generates speech. The player uses the Web Audio clock to schedule packets back to back, without waiting for the previous packet to finish.
+
+Numbers pass through unchanged. VoXtream3 handles number pronunciation and word stress.
+
+### Languages
+
+The plugin offers two independent settings for the 80 languages supported by VoXtream3:
+
+- **Interface language** changes the settings and narrator panel immediately. **Automatic** follows Obsidian’s language and falls back to English. Translations are bundled with the plugin and work offline. Languages other than English and Russian were machine-translated and may contain errors.
+- **Text language → Automatic** picks the first supported language from your operating system’s preferences at startup. It falls back to Obsidian’s language, then English. It does not detect the language of the selection. New installations default to **Automatic**. The plugin keeps any language you previously selected.
+
+The local environment includes language-specific modules such as Renikud for Hebrew, CATT for Arabic, PyThaiNLP and ThaiG2P for Thai, and RUAccent for Russian. They load as needed when the model starts or when you first read in that language. No separate downloads in Obsidian are required.
+
+During setup, the core prepares the models and checks speech synthesis for the supported languages. To prepare only specific languages in an external Python environment, run the following command in that environment with the language codes you need:
 
 ```sh
 ./.venv/bin/python -m tts_core --prepare --language ar --language he --language th
 ```
 
-Команды `speak`, `consumed`, `skip`, `cancel` идут по `stdin`, события `started`, `audio`, `completed`, `error` — по `stdout`. Python держит до трёх отправленных пакетов без подтверждения. Плеер освобождает место только после проигрывания или пропуска пакета, поэтому на паузе буфер не растёт. Через пять минут после завершения или отмены синтеза неиспользуемый процесс завершается. Отдельных HTTP-точек, `Torch Hub` для энкодера и временных WAV-файлов нет.
+### JSONL protocol
 
-Для активного запроса одно событие `started` предшествует `audio` и `completed`. Событие `error` допустимо и до `started`. Клиент игнорирует сообщения от отменённого запроса по `id`; ограничения на размер строки и валидность JSON действуют для всех сообщений. `completed` завершает синтез, а не воспроизведение: готовые пакеты доигрывают.
+The plugin sends `speak`, `consumed`, `skip`, and `cancel` commands over `stdin`. The core returns `started`, `audio`, `completed`, and `error` events over `stdout`.
 
-### Пакеты PCM
+- Each active request emits one `started` event before `audio` and `completed`. An `error` can arrive before `started`. The client ignores late events for canceled request IDs, but still checks line size and JSON validity.
+- `completed` marks the end of synthesis, not playback. The player finishes playing any queued packets.
+- Python allows up to three unacknowledged packets. The player acknowledges a packet only after playing or discarding it, so the buffer does not grow while paused.
 
-- Obsidian передаёт `"audioMode":"pcm"` в `params` команды `speak`. В начале идут до четырёх пакетов по 240 мс, затем пакеты до 960 мс. Это длительность аудио, а не задержка синтеза.
-- Событие `audio` содержит `mimeType: "audio/pcm"`, `sampleRate`, `channels: 1`, `sampleFormat: "s16le"`, `audioBase64` и `sentenceIndex`. Индекс обозначает группу текста и может повторяться в нескольких пакетах. Команда `skip` с текущим `sentenceIndex` прерывает синтез пропускаемой группы; уже полученные пакеты этой группы плеер отбрасывает и подтверждает через `consumed`.
-- Параметр запроса `speakingRate` необязателен и по умолчанию равен 4 слогам/с. При ускорении плеер сокращает PCM-пакеты методом WSOLA. При 1× плеер передаёт их Web Audio без изменений.
+The plugin shuts down the idle Python process five minutes after synthesis finishes or is canceled. There are no HTTP endpoints or temporary WAV files. The speaker encoder does not use Torch Hub.
+
+### PCM packets
+
+- The plugin sets `"audioMode":"pcm"` in the `params` of each `speak` command. The first four packets contain up to 240 ms of audio each. Subsequent packets contain up to 960 ms each. These figures describe audio duration, not synthesis latency.
+- Each `audio` event contains `mimeType: "audio/pcm"`, `sampleRate`, `channels: 1`, `sampleFormat: "s16le"`, `audioBase64`, and `sentenceIndex`. Several packets can share the same `sentenceIndex` because it identifies a text group.
+- Sending `skip` with the current `sentenceIndex` stops synthesis for that group. The player discards any packets it has already received for the group and acknowledges them with `consumed`.
+- The optional `speakingRate` parameter defaults to 4 syllables per second. At speeds above 1×, the player uses WSOLA to shorten PCM packets. At 1×, it passes them to Web Audio unchanged.

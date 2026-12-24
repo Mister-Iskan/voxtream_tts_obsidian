@@ -1,0 +1,37 @@
+name: Release Obsidian plugin
+
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release files and version
+        run: |
+          test "$(jq -r .version manifest.json)" = "$GITHUB_REF_NAME"
+          test "$(jq -r .version package.json)" = "$GITHUB_REF_NAME"
+          test "$(jq -r .minAppVersion manifest.json)" = "$(jq -r --arg tag "$GITHUB_REF_NAME" '.[$tag]' versions.json)"
+          for file in main.js manifest.json styles.css; do
+            test -f "$file"
+            test -s "$file"
+            test ! -L "$file"
+          done
+          node --check main.js
+      - name: Publish plugin files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "VoXtream3 TTS $GITHUB_REF_NAME" --notes-from-tag \
+            main.js manifest.json styles.css
