@@ -93,8 +93,10 @@ async function installExtensions(stage: string, uv: string, helper: string, sign
     const archive = join(temp, "llama.zip");
     await download("https://github.com/ggml-org/llama.cpp/releases/download/b12651/llama-b12651-bin-win-cpu-x64.zip",
       archive, "b2d794fa7587aba29f654d717ff9b73e31caeabf50a7766692903008bbe0855d", stage, signal);
+    const cpuVariants = ["x64", "sse42", "sandybridge", "ivybridge", "piledriver", "haswell"];
     await extract(stage, archive, join(stage, "runtime"), signal, "llama.dll", "mtmd.dll",
-      "ggml.dll", "ggml-base.dll", "ggml-cpu-*.dll", "libomp.dll", "LICENSE-LLVM-OpenMP");
+      "ggml.dll", "ggml-base.dll", ...cpuVariants.map(cpu => `ggml-cpu-${cpu}.dll`),
+      "libomp.dll", "LICENSE-LLVM-OpenMP");
   }
   return join(temp, wheel);
 }
