@@ -2,7 +2,7 @@ name: Windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/desktop-runtime]
     paths-ignore: ["**/*.md"]
   pull_request:
     paths-ignore: ["**/*.md"]
@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: windows-${{ github.ref }}
+  group: windows-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -39,6 +39,10 @@ jobs:
           python-version: "3.13"
       - name: Install plugin dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Identify the Windows runner CPU
+        run: |
+          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          Write-Output "::notice::CPU $($cpu.Name), logical cores $($cpu.NumberOfLogicalProcessors)"
       - name: Typecheck and build plugin
         id: build
         run: npm run build

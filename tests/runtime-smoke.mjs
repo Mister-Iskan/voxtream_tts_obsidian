@@ -75,19 +75,27 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
     assert.equal(languages.length, 80);
     for (const language of languages) {
       let bytes = 0;
+      const start = performance.now();
+      let accepted;
+      let firstPacket;
       await bridge.speak({
         id: "smoke-" + language, pluginDirectory: project, deviceDirectory: root, pythonCommand: "",
         language, text: api.LANGUAGES[language].sample, cleanup: false, voice: "male", speakingRate: 4
       }, {
-        onStarted() {},
+        onStarted() { accepted = Math.round(performance.now() - start); },
         onAudio(packet) {
+          firstPacket ??= Math.round(performance.now() - start);
           if (language === "en" || language === "ru" || language === "he") packets.push(packet);
           bytes += packet.bytes.length;
           bridge.consumed(packet.requestId);
         }
       });
       assert.ok(bytes > 0, "No PCM for " + language);
-      console.info(language, bytes, "PCM bytes");
+      assert.notEqual(accepted, undefined, "Missing started event for " + language);
+      console.info(language, bytes, "PCM bytes", { acceptedMs: accepted, firstPacketMs: firstPacket });
+      if (process.env.GITHUB_ACTIONS && (language === languages[0] || language === "ru")) {
+        console.info(`::notice::${language}: accepted ${accepted} ms, first PCM ${firstPacket} ms, ${bytes} bytes`);
+      }
     }
   } finally {
     await bridge.shutdownAndWait();
