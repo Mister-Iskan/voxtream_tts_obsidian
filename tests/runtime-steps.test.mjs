@@ -1,18 +1,10 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import test from "node:test";
-import { progressName, runStep, speakSample, stalledFrames, toolCheck } from "./runtime-steps.mjs";
+import { progressName, runStep, speakSample, toolCheck } from "./runtime-steps.mjs";
 
 const privateText = "C:\\Users\\TestUser\\voice.mp3 /home/tester/notes jane@example.invalid https://example.invalid/?token=hidden\n::warning::note";
 const request = { language: "ru", text: privateText, voice: privateText };
-
-test("stall reports accept only known Python frames without paths or free text", () => {
-  const trace = `File "${privateText}/subprocess.py", line 1580 in ${privateText}
-File "C:\\Users\\TestUser\\private.py", line 123
-File "C:\\Users\\TestUser\\phonemizer.py", line 38 in private`;
-  assert.equal(stalledFrames(trace), "");
-  assert.equal(stalledFrames("Timeout (0:00:25)!\n" + trace), "subprocess:1580 > phonemizer:38");
-});
 
 function capture(context) {
   const lines = [];

@@ -6,13 +6,6 @@ const stages = new Set([
   "environment", "install", "installed", "ready", "removing"
 ]);
 
-export function stalledFrames(stderr) {
-  const trace = stderr.split("Timeout (0:00:25)!").at(-1);
-  if (trace === stderr) return "";
-  const known = /[\\/](subprocess|threading|runner|bridge|runtime|voxtream_bootstrap|voxtream_backend|speaker_encoder|generator|setup|backend|phonemizer|prompt|generation_limits|model|loader|llama_cpp|audio|session|_bootstrap_external|_bootstrap)\.py", line (\d{1,6})\b/g;
-  return [...trace.matchAll(known)].slice(0, 20).map(match => match[1] + ":" + match[2]).join(" > ");
-}
-
 export function progressName(label, percent) {
   const key = typeof label === "string" ? label : label.key;
   const stage = stages.has(key) ? key : "progress";
