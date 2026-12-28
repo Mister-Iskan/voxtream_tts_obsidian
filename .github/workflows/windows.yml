@@ -61,8 +61,15 @@ jobs:
           $events = Get-WinEvent -FilterHashtable @{LogName='Application'; Id=1000} -ErrorAction SilentlyContinue
           foreach ($event in $events) {
             if ($event.Properties[0].Value -eq 'python.exe') {
-              $module = $event.Properties[3].Value
+              $module = switch ($event.Properties[3].Value) {
+                'llama.dll' { 'llama' }
+                'ggml.dll' { 'ggml' }
+                'python313.dll' { 'python' }
+                'onnxruntime.dll' { 'onnxruntime' }
+                default { 'other' }
+              }
               $code = $event.Properties[6].Value
+              if ($code -notmatch '^(0x)?[a-f0-9]{8}$') { $code = 'unknown' }
               Write-Output "::warning::Python crash in $module (exception $code)"
             }
           }
