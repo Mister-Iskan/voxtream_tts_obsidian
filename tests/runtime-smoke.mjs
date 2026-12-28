@@ -8,12 +8,13 @@ import test from "node:test";
 import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
 import { build } from "esbuild";
-import { progressName, runStep, speakSample, toolCheck } from "./runtime-steps.mjs";
+import { progressName, runStep, speakSample, stalledFrames, toolCheck } from "./runtime-steps.mjs";
 
 const execFile = promisify(childProcess.execFile);
 
 function traceProcesses(context, onCheck, processFailure) {
   const { spawn } = childProcess;
+  let mode = "control";
   const hook = context.mock.method(childProcess, "spawn", (program, args, options) => {
     const tool = toolCheck(program, args);
     if (tool) onCheck(tool);
@@ -21,10 +22,16 @@ function traceProcesses(context, onCheck, processFailure) {
       return spawn(program, args, options);
     }
     const stdio = options.stdio === "ignore" ? ["ignore", "ignore", "pipe"] : options.stdio;
-    const child = spawn(program, ["-X", "faulthandler", ...args], { ...options, stdio });
+    const probe = process.platform === "win32" && args.includes("--voices-dir") && args.includes("tts_core");
+    const launch = [...args];
+    const current = mode;
+    if (probe) launch.splice(launch.indexOf("-m"), 2, join(import.meta.dirname, "windows-stdin.py"), current);
+    const child = spawn(program, ["-X", "faulthandler", ...launch], { ...options, stdio });
     let tail = "";
-    child.stderr.setEncoding("utf8").on("data", chunk => { tail = (tail + chunk).slice(-8192); });
+    child.stderr.setEncoding("utf8").on("data", chunk => { tail = (tail + chunk).slice(-32768); });
     child.on("close", code => {
+      const frames = probe && stalledFrames(tail);
+      if (frames) console.info(`::notice::${current} stack: ${frames}`);
       if (!code) return;
       console.error("::warning::Python " + processFailure("processExited", tail, code).detail);
     });
@@ -35,6 +42,7 @@ function traceProcesses(context, onCheck, processFailure) {
     hook.mock.restore();
     syncBuiltinESMExports();
   });
+  return () => { mode = "isolated"; };
 }
 
 test("install, synthesize offline, cut MP3 and uninstall without losing voices", { skip: process.env.VOXTREAM3_LIVE !== "1", timeout: 7_200_000 }, async (context) => {
@@ -59,7 +67,7 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
   const managed = join(root, "managed");
   const voice = join(root, "voices", "голос.mp3");
   let check;
-  traceProcesses(context, tool => check?.(tool, 60), api.processFailure);
+  const isolate = traceProcesses(context, tool => check?.(tool, 60), api.processFailure);
   function task(action, seconds) {
     return step(action, seconds, async (signal, waitFor) => {
       check = waitFor;
@@ -74,6 +82,24 @@ test("install, synthesize offline, cut MP3 and uninstall without losing voices",
   }
   await task("install", 900);
   await task("verify", 300);
+  if (process.platform === "win32" && process.env.GITHUB_ACTIONS) {
+    const control = new api.TtsBridge();
+    const deadline = AbortSignal.timeout(60_000);
+    try {
+      await speakSample(control, {
+        id: "control-af", pluginDirectory: project, deviceDirectory: root, pythonCommand: "",
+        language: "af", text: api.LANGUAGES.af.sample, cleanup: false, voice: "male", speakingRate: 4
+      }, [], AbortSignal.any([context.signal, deadline]), true);
+      console.info("::notice::control: completed");
+    } catch (error) {
+      if (!deadline.aborted || error.message !== "speak af: started; waiting-first-PCM cancelled") throw error;
+      console.info("::notice::control: no first PCM in 60s");
+    } finally {
+      await runStep("control shutdown", 15, () => control.shutdownAndWait());
+    }
+    isolate();
+    console.info("::notice::isolated: starting full offline test");
+  }
   const bridge = new api.TtsBridge();
   const packets = [];
   try {
