@@ -1,6 +1,6 @@
 # VoXtream3 TTS for Obsidian
 
-[Русская версия](README.ru.md)
+[Русская версия](README.ru.md) · [Original VoXtream3 model](https://huggingface.co/herimor/voxtream3)
 
 VoXtream3 TTS reads selected text from Markdown notes and PDFs aloud in Obsidian. Speech synthesis runs **locally on your CPU**. After setup, you can read offline without a dedicated GPU.
 
