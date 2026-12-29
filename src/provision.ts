@@ -84,7 +84,7 @@ export async function coreConstraints(stage: string) {
 }
 
 const sources = [
-  ["voxtream_tts_core", "8ce2df60a486a193408d7a09dec157fd94d9e1eb", "186e62757f67c0fa4aa92749e680e8bbd3a7de61464946115dfba24b52adcd23"],
+  ["voxtream_tts_core", "b50209e8e7ef4c92e22ae51ad4ccfe710215c01e", "4d41b7e8124ebaf41581888cf5d790e8a1b2bd89c73e4b891c5008af525abed9"],
   ["yt_cut", "e9e0de1aaedc965e8165a051643292d1a8a9e5f0", "6c6c9876c03822098ecb615148c42360c815c620907330f69d8f5552db7c7ce1"]
 ];
 
