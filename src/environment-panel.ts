@@ -44,10 +44,11 @@ export class EnvironmentPanel {
   private setupDescription(): string {
     const { ui } = this.plugin;
     const space = requiredGB.toLocaleString(ui.locale, { style: "unit", unit: "gigabyte" });
+    const sources = "GitHub, PyPI, conda-forge, npm, Hugging Face";
     return [
       ui.strings.installHint,
       "uv · Python 3.13 · FFmpeg · Node.js · eSpeak NG · VoXtream3 · yt_cut",
-      ui.format({ key: "downloadFrom", value: "GitHub, PyPI, conda-forge, npm, Hugging Face" }),
+      ui.format({ key: "downloadFrom", value: process.platform === "linux" ? sources + ", Debian, PyTorch" : sources }),
       ui.format({ key: "diskSize", value: space })
     ].join("\n");
   }

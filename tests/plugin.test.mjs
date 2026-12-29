@@ -718,5 +718,6 @@ test("real core handles silent warmup, PDF and Stop → Play in one Python proce
     assert.deepEqual(Notice.messages, ["VoXtream3 готов к озвучке."]);
   } finally {
     plugin.onunload();
+    await plugin.bridge.shutdownAndWait();
   }
 });

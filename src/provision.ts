@@ -1,4 +1,4 @@
-import { chmod, mkdir, rename, rm, writeFile } from "fs/promises";
+import { chmod, link, mkdir, readFile, rename, rm, writeFile } from "fs/promises";
 import { basename, join } from "path";
 import { runtimePaths } from "./device";
 import { download, extract, fetchFile, run } from "./install-process";
@@ -6,14 +6,15 @@ import type { LanguageCode } from "./languages";
 import type { Label } from "./messages";
 import { prepareWeights } from "./model-files";
 import { prepareNativeTools } from "./native-tools";
+import { target } from "./platform";
 import prepare from "./prepare_environment.py";
 
 const windows = process.platform === "win32";
-export const supported = windows ? process.arch === "x64" : process.platform === "darwin" && process.arch === "arm64";
+export const supported = target !== null;
 export const requiredGB = 10;
 
-const platform = windows ? {
-  target: "windows-x64",
+const linux = process.platform === "linux";
+const platform = linux ? linuxTools(process.arch === "arm64") : windows ? {
   uv: "uv-x86_64-pc-windows-msvc.zip",
   uvHash: "9cb567fcd92f31431220ce620787043b946c30b9bb46ca213780e5ef471453be",
   python: "x86_64-pc-windows-msvc",
@@ -25,7 +26,6 @@ const platform = windows ? {
     ["win-64/markupsafe-2.1.5-py313ha7868ed_1", "14c83120be6189bf934179f4e78e58791c5a6f6e24beaab4eed76d30ad81297f"]
   ]
 } : {
-  target: "macos-arm64",
   uv: "uv-aarch64-apple-darwin.tar.gz",
   uvHash: "12163fe09eb292d3ad1ea0f132a84485c902e2ff360d57562bf676e6615fcba0",
   python: "aarch64-apple-darwin",
@@ -37,6 +37,51 @@ const platform = windows ? {
     ["osx-arm64/markupsafe-2.1.5-py313h20a7fcf_1", "bd060f3d95964d895ef95e9314eec5290711d917e41c1bce282bbc5418629422"]
   ]
 };
+
+function linuxTools(arm: boolean) {
+  const cpu = arm ? "aarch64" : "x86_64";
+  const python = cpu + "-unknown-linux-gnu";
+  return {
+    uv: "uv-" + python + ".tar.gz",
+    uvHash: arm ? "382c342735ff29f8ba4574d88e39bca798bcbac50bff6742710ca9cd8143e7d2"
+      : "66ad1822dd9cf96694b95c24f25bc05cff417a65351464da01682a91796d1f2b",
+    python,
+    pythonHash: arm ? "f0f53642d65155007cbfa8601722f9bc189a5c8633f54fb78fcfef8bc817545f"
+      : "ec6aef3fec3183593445c2a57378d7f140e3a1fe637e7fec1dbfba10c5076549",
+    llama: "manylinux2014_" + cpu + ".manylinux_2_17_" + cpu,
+    llamaHash: arm ? "ba02704e16b02e2f6f85b0c9b01f6efcb86b8427385f825788493d949a80778a"
+      : "9a27213ff2b65614f3a25d87cf1721829588ed475650e84ded16a8dedb033426",
+    extensions: arm ? [
+      ["linux-aarch64/editdistance-0.8.1-py313he352c24_0", "df4128d824b3d1eed54105966fd88121eb724a1651e8df28691822ea9ddb555b"],
+      ["linux-aarch64/markupsafe-2.1.5-py313h6a51379_1", "e3560631c85d1f92d2ebe914efe0c2990c5d62491c2ccfa596cba654f5a3d4cf"]
+    ] : [
+      ["linux-64/editdistance-0.8.1-py313h7033f15_0", "2fde67d9457c043776880b0b5da2c929f38bf50756485bbc9c3a8b373b869843"],
+      ["linux-64/markupsafe-2.1.5-py313h536fd9c_1", "3b35bdffec10a421aecc3393b5ce74da717a96953848a775effc16c502cf74c5"]
+    ]
+  };
+}
+
+export function linuxCpuWheels() {
+  const arm = target === "linux-arm64";
+  const base = "https://download.pytorch.org/whl/cpu/";
+  const suffix = "-cp313-cp313-manylinux_2_28_" + (arm ? "aarch64" : "x86_64") + ".whl#sha256=";
+  return [
+    base + "torch-2.8.0%2Bcpu" + suffix + (arm ? "a5064b5e23772c8d164068cc7c12e01a75faf7b948ecd95a0d4007d7487e5f25"
+      : "8f81dedb4c6076ec325acc3b47525f9c550e5284a18eae1d9061c543f7b6e7de"),
+    base + "torchaudio-2.8.0" + (arm ? "" : "%2Bcpu") + suffix + (arm ? "09535a9b727c0793cd07c1ace99f3f353626281bcc3e30c2f2314e3ebc9d3f96"
+      : "e1b1f530e8b71b1d079e23db45a0e621709061710ef8540aae8280aa039554ee")
+  ];
+}
+
+export async function coreConstraints(stage: string) {
+  const directory = join("temp", "voxtream_tts_core", "constraints");
+  const file = join(directory, windows ? "windows-x64-py313.txt" : "macos-arm64-py313.txt");
+  if (target !== "linux-arm64") return file;
+  const linuxFile = join(directory, "linux-arm64-py313.txt");
+  const pins = await readFile(join(stage, file), "utf8");
+  await writeFile(join(stage, linuxFile), pins.replace(/^sphn==0\.2\.1$/m, "sphn==0.2.2"), { flag: "wx" });
+  return linuxFile;
+}
 
 const sources = [
   ["voxtream_tts_core", "8ce2df60a486a193408d7a09dec157fd94d9e1eb", "186e62757f67c0fa4aa92749e680e8bbd3a7de61464946115dfba24b52adcd23"],
@@ -57,7 +102,7 @@ async function bootstrap(stage: string, signal: AbortSignal, progress: Progress)
     uvArchive, platform.uvHash, stage, signal);
   if (windows) await extract(stage, uvArchive, temp, signal, "uv.exe");
   else {
-    await extract(stage, uvArchive, temp, signal, "--strip-components=1", "uv-aarch64-apple-darwin/uv");
+    await extract(stage, uvArchive, temp, signal, "--strip-components=1", "uv-" + platform.python + "/uv");
     await chmod(uv, 0o755);
   }
   progress({ key: "downloadFrom", value: "GitHub · Python 3.13" }, 6);
@@ -129,11 +174,16 @@ export async function provision(stage: string, signal: AbortSignal, progress: Pr
   progress({ key: "downloadFrom", value: "conda-forge" }, 32);
   const llama = await installExtensions(stage, uv, helper, signal, progress);
   const core = join("temp", "voxtream_tts_core");
-  const constraints = join(core, "constraints", platform.target + "-py313.txt");
+  const constraints = await coreConstraints(stage);
   progress({ key: "downloadFrom", value: "PyPI · voxtream_tts_core" }, 38);
-  await run(uv, ["pip", "install", "--python", python, "-c", constraints, llama, core],
+  await run(uv, ["pip", "install", "--python", python, "-c", constraints,
+    ...(linux ? ["--only-binary=sphn", ...linuxCpuWheels()] : []), llama, core],
     stage, signal, { key: "error", value: "uv · voxtream_tts_core" });
-  if (windows) {
+  if (target === "linux-arm64") {
+    const torchLibs = join(stage, "runtime/lib/python3.13/site-packages/torch.libs");
+    await link(join(torchLibs, "libgomp-947d5fa1.so.1.0.0"), join(stage, "bin/libgomp.so.1"));
+  }
+  if (windows || linux) {
     progress("checkingTools", 52);
     await run(python, ["-I", "-B", helper, "llama"], stage, signal, { key: "startupFailed", value: "llama.cpp (CPU)" });
   }

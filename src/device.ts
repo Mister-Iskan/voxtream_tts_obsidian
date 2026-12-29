@@ -99,8 +99,9 @@ export function runtimePaths(directory: string) {
     LANG: "en_US.UTF-8", HF_HOME: join(models, "huggingface"), HF_HUB_CACHE: join(models, "huggingface", "hub"),
     HF_HUB_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", TRANSFORMERS_OFFLINE: "1",
     PYTHAINLP_OFFLINE: "1", PYTHAINLP_DATA: join(models, "pythainlp-data"), NLTK_DATA: join(models, "nltk_data"),
+    ...(process.platform === "linux" ? { LD_LIBRARY_PATH: bin } : {}),
     ESPEAK_LIBRARY: windows ? join(directory, "runtime/Lib/site-packages/espeakng_loader/espeak-ng.dll")
-      : join(bin, "libespeak-ng.1.dylib"),
+      : join(bin, process.platform === "linux" ? "libespeak-ng.so.1" : "libespeak-ng.1.dylib"),
     ESPEAK_DATA_PATH: windows ? "bin" : bin
   };
   return {

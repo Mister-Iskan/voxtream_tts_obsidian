@@ -12,13 +12,13 @@ The plugin runs inside Obsidian, not as a standalone app or web server. You can 
 
 **Components:** [voxtream_tts_core](https://github.com/Mister-Iskan/voxtream_tts_core) and [yt_cut](https://github.com/Mister-Iskan/yt_cut).
 
-**Target platforms:** Obsidian Desktop 1.8.7 or later on macOS (Apple silicon) and Windows x64.
+**Target platforms:** Obsidian Desktop 1.8.7 or later on macOS (Apple silicon), Windows x64 and Linux (x64 or ARM64, experimental). On Linux, use a glibc-based distribution such as Ubuntu 24.04 with `curl` and `tar` in `/usr/bin`.
 
 ## Network access
 
 **Reading aloud works offline** once the local environment is ready. The plugin sends the selected text to a Python process on your computer. It does not upload your notes, voice samples, or generated speech.
 
-- **Install and Repair.** After you confirm, the plugin checks for **10 GB of free space**, downloads several gigabytes and installs the runtime locally. GitHub hosts the TTS core, YouTube cutter, Python, uv, and other tools. PyPI, conda-forge, and npm supply dependencies and audio tools. Hugging Face and GitHub supply model weights and language resources. The MB counter tracks the main model files, including verified files reused from an earlier attempt.
+- **Install and Repair.** After you confirm, the plugin checks for **10 GB of free space**, downloads several gigabytes and installs the runtime locally. GitHub hosts the TTS core, YouTube cutter, Python, uv, and other tools. PyPI, conda-forge, and npm supply dependencies and audio tools. On Linux, the plugin also downloads eSpeak NG from Debian and CPU packages from PyTorch. Hugging Face and GitHub supply model weights and language resources. The MB counter tracks the main model files, including verified files reused from an earlier attempt.
 - **Voice from YouTube.** When you click **Save MP3**, the cutter sends the video ID to YouTube to get the audio stream URL and downloads audio from `googlevideo.com`. It trims and encodes the clip locally. The voice name you enter is used only as a local file name.
 
 ## Files outside the vault
@@ -29,6 +29,7 @@ The plugin stores the runtime and voice samples outside your vault so all vaults
 |---|---|
 | macOS | `~/Library/Application Support/VoXtream3/` |
 | Windows | `%LOCALAPPDATA%\VoXtream3\` |
+| Linux | `$XDG_DATA_HOME/VoXtream3/` or `~/.local/share/VoXtream3/` by default |
 
 - `managed/` contains Python, the TTS core, the cutter, audio tools, models, dictionaries, caches, and temporary files.
 - `.model-cache-v1/` keeps completed model files if setup fails or is canceled. Setup checks their SHA-256 hashes before reuse and clears the cache after a successful install or repair.

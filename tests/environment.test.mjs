@@ -11,7 +11,7 @@ async function loadEnvironment(define = {}, plugins = []) {
   const bundle = await build({
     define: { window: "globalThis", ...define }, plugins, loader: { ".py": "text" },
     stdin: {
-      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export { downloadWeights } from "./model-files"; export { download, run, setupEnv } from "./install-process";',
+      contents: 'export * from "./environment"; export * from "./device"; export * from "./voice-files"; export * from "./types"; export * as provisioning from "./provision"; export { downloadWeights } from "./model-files"; export { download, run, setupEnv } from "./install-process";',
       resolveDir: resolve(import.meta.dirname, "../src")
     },
     platform: "node", format: "esm", bundle: true, write: false
@@ -98,6 +98,15 @@ async function mockDownloads(context) {
   }]);
   return { mock, calls, responses };
 }
+
+test("restarts a transfer when the last retry cannot resume", async context => {
+  const { temp } = await fixture(context);
+  const { mock, calls, responses } = await mockDownloads(context);
+  const hash = createHash("sha256").update("ok").digest("hex");
+  responses.push({ code: 28 }, { code: 28, bytes: "o" }, { code: 33 }, { code: 0, bytes: "ok" });
+  await mock.download("https://example.invalid", join(temp, "out"), hash, temp, context.signal);
+  assert.deepEqual(calls.map(args => args.includes("--continue-at")), [false, false, true, false]);
+});
 
 test("retries a TLS disconnect without weakening verification; permanent failures stop", async context => {
   const { temp } = await fixture(context);
@@ -208,8 +217,38 @@ test("selects only the native environment and matching interpreter and tools", a
   assert.equal(windows.systemTool("tar"), join(env.SystemRoot, "System32", "tar.exe"));
   assert.equal(windows.systemTool("curl"), join(env.SystemRoot, "System32", "curl.exe"));
   assert.doesNotMatch(env.PATH, /\/usr\/bin/);
-  assert.equal((await load("linux", "x64")).supported, false);
+  assert.equal((await load("linux", "arm")).supported, false);
+  assert.equal((await load("darwin", "x64")).supported, false);
   assert.equal((await load("win32", "arm64")).supported, false);
+});
+
+test("Linux selects CPU wheels, native libraries and a prebuilt sphn for each architecture", async context => {
+  const { temp } = await fixture(context);
+  const pins = join(temp, "temp/voxtream_tts_core/constraints/macos-arm64-py313.txt");
+  await mkdir(dirname(pins), { recursive: true });
+  const original = "sphn==0.2.1\ntorch==2.8.0\n";
+  await writeFile(pins, original);
+  for (const [arch, cpu] of [["arm64", "aarch64"], ["x64", "x86_64"]]) {
+    const linux = await loadEnvironment({ "process.platform": '"linux"', "process.arch": JSON.stringify(arch) });
+    assert.equal(linux.supported, true);
+    const { env, python } = linux.runtimePaths(temp);
+    assert.equal(python, join(temp, "runtime/bin/python3.13"));
+    assert.equal(env.ESPEAK_LIBRARY, join(temp, "bin/libespeak-ng.so.1"));
+    assert.equal(env.LD_LIBRARY_PATH, join(temp, "bin"));
+    const wheels = linux.provisioning.linuxCpuWheels().map(url => new URL(url));
+    assert.equal(wheels.length, 2);
+    for (const wheel of wheels) {
+      assert.equal(wheel.origin, "https://download.pytorch.org");
+      assert.ok(wheel.pathname.startsWith("/whl/cpu/torch"));
+      assert.ok(wheel.pathname.endsWith("manylinux_2_28_" + cpu + ".whl"));
+      assert.match(wheel.hash, /^#sha256=[0-9a-f]{64}$/);
+    }
+    const constraints = await linux.provisioning.coreConstraints(temp);
+    assert.ok(!constraints.includes(" "));
+    assert.equal(await readFile(join(temp, constraints), "utf8"),
+      arch === "arm64" ? "sphn==0.2.2\ntorch==2.8.0\n" : original);
+  }
+  assert.equal(await readFile(pins, "utf8"), original);
 });
 
 test("Windows uses the CPU libraries before and after moving the runtime, without breaking older installs", async (context) => {
@@ -326,7 +365,7 @@ test("Windows retries a locked directory, restores a failed repair and identifie
   assert.deepEqual((await readdir(root)).sort(), ["managed", "voices"]);
 });
 
-test("install, verify, failed repair, repair and uninstall preserve voices", { skip: process.platform !== "darwin" }, async (context) => {
+test("install, verify, failed repair, repair and uninstall preserve voices", { skip: process.platform === "win32" }, async (context) => {
   const { root, managed, voices, task } = await fixture(context);
   const voice = join(voices, "голос.mp3");
   await writeFile(voice, "keep");

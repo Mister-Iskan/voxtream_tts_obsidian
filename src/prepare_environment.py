@@ -3,6 +3,7 @@ import json
 import shutil
 import sys
 import tarfile
+from io import BytesIO
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -45,6 +46,24 @@ def unpack_extensions(archives: list[str]) -> None:
                         if member.name.endswith((".pyc", "/direct_url.json")):
                             continue
                         members.extract(member, sys.prefix, filter="data")
+
+
+def unpack_espeak(package: Path) -> None:
+    with package.open("rb") as source:
+        if source.read(8) != b"!<arch>\n":
+            raise ValueError("Invalid eSpeak NG package")
+        while header := source.read(60):
+            size = int(header[48:58])
+            if header.startswith(b"data.tar.xz "):
+                with tarfile.open(fileobj=BytesIO(source.read(size)), mode="r:xz") as archive:
+                    executable = archive.getmember("./usr/bin/espeak-ng")
+                    if not executable.isfile() or executable.size > 2 * 1024**2:
+                        raise ValueError("Invalid eSpeak NG executable")
+                    with archive.extractfile(executable) as binary, Path("bin/espeak-ng").open("xb") as output:
+                        shutil.copyfileobj(binary, output)
+                return
+            source.seek(size + size % 2, 1)
+    raise ValueError("Missing eSpeak NG executable")
 
 
 def check_llama_cpu() -> None:
@@ -104,6 +123,8 @@ if __name__ == "__main__":
             unpack_source(Path(archive), Path(destination), expected)
         case ["extensions", *archives]:
             unpack_extensions(archives)
+        case ["espeak", package]:
+            unpack_espeak(Path(package))
         case ["llama"]:
             check_llama_cpu()
         case ["catt"]:

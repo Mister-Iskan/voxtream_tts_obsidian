@@ -91,24 +91,27 @@ export async function fetchFile(url: string, file: string, stage: string, signal
   ], stage, signal, "downloadFailed");
   const backoff = [1000, 3000];
   let resume = false;
+  let canResume = true;
   let http1 = false;
-  for (let attempt = 0; ; attempt++) {
+  let retries = 0;
+  for (;;) {
     try {
       await request(...(http1 ? ["--http1.1"] : []), ...(resume ? ["--continue-at", "-"] : []));
       break;
     } catch (error) {
       signal.throwIfAborted();
-      if (!(error instanceof ProcessFailure) || attempt >= backoff.length) throw error;
+      if (!(error instanceof ProcessFailure)) throw error;
       if (resume && error.exit === 33) {
+        canResume = false;
         resume = false;
         continue;
       }
-      if (!retryableDownload(error)) throw error;
+      if (retries >= backoff.length || !retryableDownload(error)) throw error;
       const partial = await lstat(file).catch(() => undefined);
       if (partial && (!partial.isFile() || partial.size >= maxBytes)) throw error;
-      resume = Boolean(partial?.size);
+      resume = canResume && Boolean(partial?.size);
       if (error.exit === 35) http1 = true;
-      await delay(backoff[attempt], undefined, { signal });
+      await delay(backoff[retries++], undefined, { signal });
     }
   }
   if ((await lstat(file)).size > maxBytes) throw new UiError("downloadFailed");
