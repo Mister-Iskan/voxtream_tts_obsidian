@@ -32,7 +32,8 @@ for line in sys.stdin:
     request = json.loads(line)
     request_id = request['id']
     if request['action'] == 'speak':
-        assert set(request['params']) == {'text', 'language', 'voice', 'cleanup', 'speakingRate', 'audioMode'}
+        assert set(request['params']) == {'text', 'language', 'voice', 'cleanup', 'speakingRate', 'audioMode', 'streamVersion'}
+        assert request['params']['streamVersion'] == 2
         text = request['params']['text']
         assert request['params']['audioMode'] == 'pcm'
         assert request['params']['speakingRate'] == 4.7
@@ -58,6 +59,8 @@ for line in sys.stdin:
         if text == 'repeated start':
             send({'id': request_id, 'event': 'started', 'totalSentences': 2})
             continue
+        if text in ('v2', 'bad version'):
+            send({'id': request_id, 'event': 'ready', 'streamVersion': 2 if text == 'v2' else 9, 'windowPackets': 20})
         if text == 'wait':
             continue
         if text == 'exit after start':
@@ -121,6 +124,40 @@ test("parses split JSONL, acknowledges audio, and ignores a canceled request", {
     });
     await canceled;
     assert.deepEqual(events, [1, 0]);
+  });
+});
+
+test("ready announces a compatible audio window before PCM", { timeout: 10_000 }, async () => {
+  await withBridge(async (bridge, directory) => {
+    const events = [];
+    const handlers = {
+      onStarted: () => events.push("started"),
+      onReady: count => events.push(count),
+      onAudio: chunk => { events.push("audio"); bridge.consumed(chunk.requestId); }
+    };
+    await bridge.speak(input(directory, "new", "v2"), handlers);
+    assert.deepEqual(events, ["started", 20, "audio"]);
+    await assert.rejects(bridge.speak(input(directory, "invalid", "bad version"), handlers));
+  });
+});
+
+test("paused time is exempt, a stalled model is terminated and the next request can start", async context => {
+  context.mock.timers.enable({ apis: ["setTimeout"] });
+  await withBridge(async (bridge, directory) => {
+    const started = Promise.withResolvers();
+    const result = bridge.speak(input(directory, "stall", "wait"), {
+      onStarted: started.resolve, onAudio: () => assert.fail()
+    });
+    await started.promise;
+    bridge.setPaused("stall", true);
+    context.mock.timers.tick(180_000);
+    bridge.setPaused("stall", false);
+    const failed = assert.rejects(result, /Timeout: ready/);
+    context.mock.timers.tick(120_000);
+    await failed;
+    await bridge.speak(input(directory, "next", "v2"), {
+      onStarted: () => undefined, onAudio: chunk => bridge.consumed(chunk.requestId)
+    });
   });
 });
 

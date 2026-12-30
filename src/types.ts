@@ -2,6 +2,7 @@ import { isLanguageCode, LanguageCode } from "./languages";
 
 export interface TtsSettings {
   dictorEnabled: boolean;
+  preload: boolean;
   pythonCommand: string;
   uiLanguage: LanguageCode | "auto";
   language: LanguageCode | "auto";
@@ -33,6 +34,7 @@ export const VOLUME_PRESETS = [1, 0.8, 0.6, 0.4, 0.2];
 
 export const DEFAULT_SETTINGS: TtsSettings = {
   dictorEnabled: true,
+  preload: false,
   pythonCommand: "",
   uiLanguage: "auto",
   language: "auto",
@@ -67,6 +69,7 @@ export function readSettings(value: unknown): TtsSettings {
   const saved = isRecord(value) ? value : {};
   return {
     dictorEnabled: typeof saved.dictorEnabled === "boolean" ? saved.dictorEnabled : DEFAULT_SETTINGS.dictorEnabled,
+    preload: saved.preload === true,
     pythonCommand: DEFAULT_SETTINGS.pythonCommand,
     uiLanguage: isLanguageCode(saved.uiLanguage) ? saved.uiLanguage : DEFAULT_SETTINGS.uiLanguage,
     language: isLanguageCode(saved.language) ? saved.language : DEFAULT_SETTINGS.language,

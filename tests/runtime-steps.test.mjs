@@ -52,7 +52,8 @@ test("a stuck tool aborts verification even when the child does not respond", as
 });
 
 for (const [phase, seconds] of [
-  ["waiting-started", 60], ["started; waiting-first-PCM", 180], ["first-PCM; waiting-completed", 60]
+  ["waiting-started", 60], ["started; waiting-first-PCM", 180], ["ready; waiting-first-PCM", 60],
+  ["first-PCM; waiting-completed", 60]
 ]) {
   test("timeout stops the bridge at " + phase, async context => {
     const lines = capture(context);
@@ -61,6 +62,7 @@ for (const [phase, seconds] of [
     const bridge = {
       speak(input, handlers) {
         if (phase !== "waiting-started") handlers.onStarted();
+        if (phase.startsWith("ready;")) handlers.onReady(20);
         if (phase.startsWith("first-PCM")) handlers.onAudio({ requestId: privateText, bytes: Buffer.from(privateText) });
         return new Promise(() => {});
       },

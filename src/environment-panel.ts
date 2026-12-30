@@ -5,6 +5,7 @@ import { cachedBytes, installation } from "./device";
 import { systemCode } from "./diagnostics";
 import { manage, requiredGB, supported, Task } from "./environment";
 import { showIssueReport } from "./issue-report";
+import { STREAM_VERSION } from "./protocol";
 import type VoXtreamTtsPlugin from "./main";
 import { Label, UiError } from "./messages";
 import { isVoiceFileName } from "./types";
@@ -160,7 +161,8 @@ export class EnvironmentPanel {
       return;
     }
     if (installed) {
-      row.setDesc(strings.installed + " · " + installed.version + " · " + size(installed.bytes) + " · " + strings.shared);
+      const update = installed.streamVersion === STREAM_VERSION ? "" : " · " + strings.versionMismatch;
+      row.setDesc(strings.installed + " · " + installed.version + " · " + size(installed.bytes) + " · " + strings.shared + update);
       if (supported) {
         row.addButton((button) => button.setButtonText(strings.verify).onClick(() => this.run("verify")))
           .addButton((button) => button.setButtonText(strings.repair).onClick(() => this.offer("repair")));

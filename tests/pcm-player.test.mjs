@@ -11,6 +11,41 @@ const bundled = await build({
 const source = Buffer.from(bundled.outputFiles[0].text).toString("base64");
 const { PcmPlayer } = await import(`data:text/javascript;base64,${source}`);
 
+test("prebuffer respects legacy credits, refills after underrun and flushes a short final packet", async () => {
+  const { player, context, consumed } = await setup();
+  player.beginStream(3);
+  player.enqueue(packet(0, 0.1));
+  player.enqueue(packet(0, 0.1));
+  assert.equal(context.nodes.length, 0);
+  player.enqueue(packet(0, 0.1));
+  assert.equal(context.nodes.length, 3);
+  for (const node of context.nodes) {
+    context.currentTime = node.when + node.buffer.duration;
+    node.onended();
+  }
+  assert.equal(consumed.length, 3);
+  player.enqueue(packet(1));
+  assert.equal(context.nodes.length, 3);
+  player.finishStream();
+  assert.equal(context.nodes.length, 4);
+});
+
+test("streaming stays continuous on a simulated slow CPU across the old packet-size transition", async () => {
+  const { player, context } = await setup();
+  player.beginStream(20);
+  for (let index = 0; index < 12; index++) {
+    context.currentTime += 0.24 * 0.95;
+    for (const node of context.nodes) {
+      if (node.when + node.buffer.duration <= context.currentTime) node.onended?.();
+    }
+    player.enqueue(packet(0));
+  }
+  assert.equal(context.nodes.length, 12);
+  for (const [index, node] of context.nodes.entries()) {
+    assert.ok(Math.abs(node.when - context.nodes[0].when - index * 0.24) < 0.0001);
+  }
+});
+
 async function setup() {
   const context = fakeContext();
   const consumed = [];

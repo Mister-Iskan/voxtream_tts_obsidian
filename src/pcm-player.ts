@@ -18,6 +18,9 @@ export class PcmPlayer {
   private volume = 1;
   private paused = false;
   private skipIndex = -1;
+  private streamWindow = 0;
+  private bufferTarget = 0;
+  private cancelActivation?: () => void;
 
   constructor(
     private readonly onConsumed: (requestId: string) => void,
@@ -26,6 +29,7 @@ export class PcmPlayer {
   ) {}
 
   async activate(): Promise<void> {
+    this.cancelActivation?.();
     if (!this.output) {
       const context = this.createContext();
       const gain = context.createGain();
@@ -33,7 +37,33 @@ export class PcmPlayer {
       gain.connect(context.destination);
       this.output = { context, gain };
     }
-    await this.output.context.resume();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const pending = new Promise<void>((resolve, reject) => {
+      this.cancelActivation = resolve;
+      timer = setTimeout(() => reject(new Error("Audio timeout")), 10_000);
+    });
+    const cancel = this.cancelActivation;
+    try {
+      await Promise.race([this.output.context.resume(), pending]);
+    } finally {
+      clearTimeout(timer);
+      if (this.cancelActivation === cancel) this.cancelActivation = undefined;
+    }
+  }
+
+  beginStream(windowPackets: number): void {
+    this.streamWindow = windowPackets;
+    this.bufferTarget = 0.72;
+  }
+
+  finishStream(): void {
+    this.streamWindow = 0;
+    this.bufferTarget = 0;
+    this.schedule();
+  }
+
+  get scheduled(): boolean {
+    return this.packets.some((packet) => packet.scheduled !== null);
   }
 
   enqueue(item: AudioQueueItem): void {
@@ -106,8 +136,11 @@ export class PcmPlayer {
   }
 
   clear(): void {
+    this.cancelActivation?.();
     for (const packet of this.packets) this.detach(packet);
     this.packets = [];
+    this.streamWindow = 0;
+    this.bufferTarget = 0;
     this.paused = false;
     this.skipIndex = -1;
     this.suspend();
@@ -165,6 +198,11 @@ export class PcmPlayer {
 
   private schedule(): void {
     if (!this.output || this.paused) return;
+    if (this.bufferTarget > 0) {
+      const seconds = this.packets.reduce((total, packet) => total + packet.buffer.duration - packet.offset, 0);
+      if (this.packets.length < this.streamWindow && seconds < this.bufferTarget * this.rate) return;
+      this.bufferTarget = 0;
+    }
     const { context, gain } = this.output;
     let tail: number | null = null;
     for (const packet of this.packets) {
@@ -185,6 +223,7 @@ export class PcmPlayer {
         packet.scheduled = null;
         source.disconnect();
         this.packets = this.packets.filter((pending) => pending !== packet);
+        if (!this.packets.length && this.streamWindow) this.bufferTarget = 1.44;
         this.onConsumed(packet.requestId);
         this.onChange();
       };

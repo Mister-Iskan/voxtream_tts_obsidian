@@ -5,6 +5,7 @@
   "idleTimeout": "Model se izbriše iz pomnilnika po {value} minutah nedejavnosti.",
   "enableNarrator": "Omogoči pripovedovalca",
   "narratorHint": "Če omogočite pripovedovalca, se model naloži z izbranim jezikom in glasom brez predvajanja zvoka. Če onemogočite pripovedovalca, sprostite pomnilnik.",
+  "preload": "Naloži model ob zagonu Obsidiana",
   "textLanguage": "Jezik besedila",
   "voice": "Glas",
   "voiceHint": "Izberite vgrajeni glas ali svoj vzorec govora.",

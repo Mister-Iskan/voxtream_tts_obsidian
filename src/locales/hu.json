@@ -5,6 +5,7 @@
   "idleTimeout": "A modell {value} percnyi inaktivitás után törlődik a memóriából.",
   "enableNarrator": "Engedélyezze a narrátort",
   "narratorHint": "A narrátor engedélyezése a modellt a kiválasztott nyelvvel és hanggal tölti be hang lejátszása nélkül. A narrátor letiltása memóriát szabadít fel.",
+  "preload": "Modell betöltése az Obsidian indításakor",
   "textLanguage": "Szöveg nyelve",
   "voice": "Hang",
   "voiceHint": "Válasszon beépített hangot vagy saját beszédmintát.",

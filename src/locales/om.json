@@ -5,6 +5,7 @@
   "idleTimeout": "Moodeelli kun daqiiqaa {value} sochii malee erga turee booda yaadannoo irraa qulqullaa'a.",
   "enableNarrator": "Seenessaa dandeessisi",
   "narratorHint": "Seenessaa dandeessisuun sagalee osoo hin taphatin moodeela afaanii fi sagalee filame waliin fe'a. Seenessaa hojii irraa oolchuun yaadannoo bilisa baasa.",
+  "preload": "Yeroo Obsidian jalqabu moodeela fe’i",
   "textLanguage": "Afaan barreeffamaa",
   "voice": "Sagalee",
   "voiceHint": "Sagalee keessaa ijaarame ykn saamuda dubbii mataa keetii filadhu.",

@@ -5,6 +5,7 @@
   "idleTimeout": "Modellen slettes fra minnet etter {value} minutter med inaktivitet.",
   "enableNarrator": "Aktiver fortelleren",
   "narratorHint": "Aktivering av fortelleren laster modellen med det valgte språket og stemmen uten å spille av lyd. Deaktivering av fortelleren frigjør minne.",
+  "preload": "Last inn modellen når Obsidian starter",
   "textLanguage": "Tekstspråk",
   "voice": "Stemme",
   "voiceHint": "Velg en innebygd stemme eller ditt eget taleeksempel.",

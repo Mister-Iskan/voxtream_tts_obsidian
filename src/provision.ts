@@ -22,6 +22,7 @@ const platform = linux ? linuxTools(process.arch === "arm64") : windows ? {
   llama: "win_amd64",
   llamaHash: "8c6a06b7128cd9dff06e9c3d918e6a7a7f95b39554a1bec12e84537df9a4bdf4",
   extensions: [
+    ["win-64/vc14_runtime-14.44.35211-hb23f87c_46", "b30991eb5d5142bb97f062f9d56b737f4b0d024b0623c5ae117ca985943ba0ef"],
     ["win-64/editdistance-0.8.1-py313hfe59770_0", "edbef2a4c215c95226259841f70b2165450f3fa24d5a9089db6b33e17dc7a2a6"],
     ["win-64/markupsafe-2.1.5-py313ha7868ed_1", "14c83120be6189bf934179f4e78e58791c5a6f6e24beaab4eed76d30ad81297f"]
   ]
@@ -84,7 +85,7 @@ export async function coreConstraints(stage: string) {
 }
 
 const sources = [
-  ["voxtream_tts_core", "b50209e8e7ef4c92e22ae51ad4ccfe710215c01e", "4d41b7e8124ebaf41581888cf5d790e8a1b2bd89c73e4b891c5008af525abed9"],
+  ["voxtream_tts_core", "d41bc7d32b499ddba441605ed081830510fdd796", "36211c7b0a2fbf47185cd8014a4b376232bf26626f18bd0582baa8b883ccb084"],
   ["yt_cut", "e9e0de1aaedc965e8165a051643292d1a8a9e5f0", "6c6c9876c03822098ecb615148c42360c815c620907330f69d8f5552db7c7ce1"]
 ];
 

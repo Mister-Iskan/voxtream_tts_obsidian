@@ -5,6 +5,7 @@
   "idleTimeout": "Malli tyhjennetään muistista {value} minuutin käyttämättömyyden jälkeen.",
   "enableNarrator": "Ota kertoja käyttöön",
   "narratorHint": "Kun otat kertojan käyttöön, malli lataa valitun kielen ja äänen toistamatta ääntä. Lukijan poistaminen käytöstä vapauttaa muistia.",
+  "preload": "Lataa malli Obsidianin käynnistyessä",
   "textLanguage": "Tekstin kieli",
   "voice": "Ääni",
   "voiceHint": "Valitse sisäänrakennettu ääni tai oma puheesimerkki.",

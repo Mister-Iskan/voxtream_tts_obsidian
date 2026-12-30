@@ -5,6 +5,7 @@
   "idleTimeout": "Déantar an tsamhail a ghlanadh ón gcuimhne tar éis {value} nóiméad neamhghníomhaíochta.",
   "enableNarrator": "Cumasaigh an scéalaí",
   "narratorHint": "Má dhéantar an scéalaí a chumasú, lódálann sé an tsamhail leis an teanga agus an guth roghnaithe gan an fhuaim a sheinm. Má dhéantar an scéalaí a dhíchumasú, scaoiltear an chuimhne.",
+  "preload": "Luchtaigh an tsamhail nuair a thosaíonn Obsidian",
   "textLanguage": "Teanga téacs",
   "voice": "Guth",
   "voiceHint": "Roghnaigh guth ionsuite nó do shampla cainte féin.",

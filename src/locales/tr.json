@@ -5,6 +5,7 @@
   "idleTimeout": "Model, {value} dakika boyunca herhangi bir işlem yapılmaması durumunda bellekten silinir.",
   "enableNarrator": "Anlatıcıyı etkinleştir",
   "narratorHint": "Anlatıcının etkinleştirilmesi, modeli ses çalmadan seçilen dil ve sesle yükler. Anlatıcıyı devre dışı bırakmak hafızayı boşaltır.",
+  "preload": "Obsidian başlatıldığında modeli yükle",
   "textLanguage": "Metin dili",
   "voice": "Ses",
   "voiceHint": "Yerleşik bir ses veya kendi konuşma örneğinizi seçin.",

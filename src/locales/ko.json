@@ -5,6 +5,7 @@
   "idleTimeout": "{value}분 동안 활동이 없으면 모델이 메모리에서 지워집니다.",
   "enableNarrator": "내레이터 활성화",
   "narratorHint": "내레이터를 활성화하면 오디오를 재생하지 않고 선택한 언어와 음성으로 모델을 로드합니다. 내레이터를 비활성화하면 메모리가 확보됩니다.",
+  "preload": "Obsidian 시작 시 모델 불러오기",
   "textLanguage": "텍스트 언어",
   "voice": "음성",
   "voiceHint": "내장된 음성이나 자신만의 음성 샘플을 선택하세요.",

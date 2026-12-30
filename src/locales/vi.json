@@ -5,6 +5,7 @@
   "idleTimeout": "Mô hình sẽ bị xóa khỏi bộ nhớ sau {value} phút không hoạt động.",
   "enableNarrator": "Kích hoạt trình tường thuật",
   "narratorHint": "Việc bật trình tường thuật sẽ tải mô hình bằng ngôn ngữ và giọng nói đã chọn mà không phát âm thanh. Việc tắt trình tường thuật sẽ giải phóng bộ nhớ.",
+  "preload": "Tải mô hình khi khởi động Obsidian",
   "textLanguage": "Ngôn ngữ văn bản",
   "voice": "Giọng nói",
   "voiceHint": "Chọn giọng nói tích hợp hoặc mẫu giọng nói của riêng bạn.",

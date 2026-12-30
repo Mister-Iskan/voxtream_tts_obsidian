@@ -5,6 +5,7 @@
   "idleTimeout": "Il modello viene cancellato dalla memoria dopo {value} minuti di inattività.",
   "enableNarrator": "Abilita il narratore",
   "narratorHint": "L'abilitazione del narratore carica il modello con la lingua e la voce selezionate senza riprodurre l'audio. La disattivazione del narratore libera memoria.",
+  "preload": "Carica il modello all’avvio di Obsidian",
   "textLanguage": "Linguaggio del testo",
   "voice": "Voce",
   "voiceHint": "Scegli una voce integrata o il tuo esempio vocale.",

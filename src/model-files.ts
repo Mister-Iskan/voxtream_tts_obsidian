@@ -1,5 +1,5 @@
-import { link, lstat, mkdir, readFile, rename, unlink, writeFile } from "fs/promises";
-import { dirname, join } from "path";
+import { constants, copyFile, link, lstat, mkdir, readFile, realpath, rename, unlink, writeFile } from "fs/promises";
+import { dirname, isAbsolute, join, relative, sep } from "path";
 import { modelCache, runtimePaths } from "./device";
 import { download, fetchFile, run, sha256 } from "./install-process";
 import { Label, UiError } from "./messages";
@@ -68,6 +68,19 @@ async function reuse(file: string, hash: string, signal: AbortSignal) {
   return false;
 }
 
+async function reuseWeight(stage: string, target: string, file: string, hash: string, signal: AbortSignal) {
+  if (await reuse(file, hash, signal)) return true;
+  const name = relative(stage, target);
+  if (isAbsolute(name) || name.startsWith(".." + sep)) throw new UiError("unsafe");
+  const root = dirname(stage);
+  const previous = join(root, "managed", name);
+  const stat = await lstat(previous).catch(() => null);
+  if (!stat?.isFile() || await realpath(previous) !== join(await realpath(root), "managed", name)) return false;
+  signal.throwIfAborted();
+  await copyFile(previous, file, constants.COPYFILE_EXCL | constants.COPYFILE_FICLONE);
+  return reuse(file, hash, signal);
+}
+
 async function place(file: string, target: string) {
   await mkdir(dirname(target), { recursive: true });
   await link(file, target);
@@ -104,7 +117,7 @@ export async function downloadWeights(stage: string, cache: string, assets: Map<
       signal.throwIfAborted();
       if (!/^[a-f0-9]{64}$/.test(hash)) throw new UiError("invalidList");
       const file = join(cache, hash);
-      if (!await reuse(file, hash, signal)) {
+      if (!await reuseWeight(stage, asset.targets[0], file, hash, signal)) {
         const partial = join(stage, "temp", hash);
         transfers.add(partial);
         await download(asset.url, partial, hash, stage, signal, 512 * 1024 ** 2);
@@ -141,7 +154,7 @@ async function prepareArabic(stage: string, cache: string, signal: AbortSignal) 
   let extracted = false;
   for (const [name, hash] of models) {
     const file = join(cache, hash);
-    if (!await reuse(file, hash, signal)) {
+    if (!await reuseWeight(stage, join(arabic, name), file, hash, signal)) {
       if (!extracted) {
         await fetchFile("https://github.com/abjadai/catt/releases/download/v2/eo_model_onnx.zip",
           archive, stage, signal, 100 * 1024 ** 2);

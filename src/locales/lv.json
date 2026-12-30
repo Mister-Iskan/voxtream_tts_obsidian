@@ -5,6 +5,7 @@
   "idleTimeout": "Modelis tiek izdzēsts no atmiņas pēc {value} minūtēm bezdarbības.",
   "enableNarrator": "Iespējot stāstītāju",
   "narratorHint": "Iespējojot stāstītāju, modelis tiek ielādēts ar atlasīto valodu un balsi, neatskaņojot audio. Atspējojot stāstītāju, tiek atbrīvota atmiņa.",
+  "preload": "Ielādēt modeli, palaižot Obsidian",
   "textLanguage": "Teksta valoda",
   "voice": "Balss",
   "voiceHint": "Izvēlieties iebūvēto balsi vai savu runas paraugu.",

@@ -494,6 +494,58 @@ test("uses one snapshot of synthesis settings even when playback activation is d
     [["female", "ru", 4, true], ["male", "en", 6, false]]);
 });
 
+test("Python starts without waiting for audio, and a stuck device is closed", async timer => {
+  timer.mock.timers.enable({ apis: ["setTimeout"] });
+  const plugin = createPlugin();
+  const context = fakeContext();
+  holdActivation(context);
+  plugin.playback.player.createContext = () => context;
+  let started = false;
+  plugin.bridge.speak = async () => { started = true; };
+  const pending = plugin.speakSelection();
+  await Promise.resolve();
+  assert.equal(started, true);
+  timer.mock.timers.tick(10_000);
+  await pending;
+  assert.equal(context.state, "closed");
+  assert.equal(plugin.playback.requestId, null);
+  assert.match(plugin.lastReport, /Operation: speak/);
+});
+
+test("the output timeout stops a frozen audio clock even after synthesis completes", async timer => {
+  timer.mock.timers.enable({ apis: ["setTimeout"] });
+  const plugin = createPlugin();
+  const context = fakeContext();
+  plugin.playback.player.createContext = () => context;
+  plugin.bridge.speak = async (input, handlers) => {
+    handlers.onStarted(1);
+    handlers.onReady(20);
+    handlers.onAudio(packet(0, 0.1, input.id));
+  };
+  await plugin.speakSelection();
+  assert.equal(context.nodes.length, 1);
+  timer.mock.timers.tick(15_000);
+  assert.equal(plugin.playback.requestId, null);
+  assert.equal(context.state, "closed");
+  assert.match(plugin.lastReport, /Timeout: PCM/);
+});
+
+test("background loading is opt-in and never replaces an active request", async () => {
+  const plugin = createPlugin();
+  let calls = 0;
+  plugin.settings.pythonCommand = "local";
+  plugin.bridge.speak = async () => { calls++; };
+  plugin.preload();
+  assert.equal(calls, 0);
+  await plugin.updateSettings({ preload: true });
+  assert.equal(calls, 1);
+  plugin.playback.player.createContext = fakeContext;
+  await plugin.playback.startSession("active");
+  plugin.preload();
+  assert.equal(calls, 1);
+  plugin.onunload();
+});
+
 test("stopping while audio activates does not start the old request", async () => {
   const plugin = createPlugin();
   const context = fakeContext();
@@ -658,7 +710,7 @@ test("real core handles silent warmup, PDF and Stop → Play in one Python proce
         request.firstPacket ??= (performance.now() - start) / 1000;
         handlers.onAudio(chunk);
         if (requests.length > 1) {
-          signalFirstPlayback(true);
+          if (context.nodes.length) signalFirstPlayback(true);
           plugin.bridge.consumed(chunk.requestId);
         }
       }

@@ -5,6 +5,7 @@
   "idleTimeout": "Model se briše iz memorije nakon {value} minuta neaktivnosti.",
   "enableNarrator": "Omogući pripovjedača",
   "narratorHint": "Omogućavanje pripovjedača učitava model s odabranim jezikom i glasom bez reprodukcije zvuka. Onemogućavanje pripovjedača oslobađa memoriju.",
+  "preload": "Učitaj model pri pokretanju Obsidiana",
   "textLanguage": "Jezik teksta",
   "voice": "Glas",
   "voiceHint": "Odaberite ugrađeni glas ili vlastiti uzorak govora.",

@@ -5,6 +5,7 @@
   "idleTimeout": "Eredua memoriatik ezabatzen da {value} minuturik gabe egon ondoren.",
   "enableNarrator": "Gaitu narratzailea",
   "narratorHint": "Narratzailea gaituz gero, eredua kargatzen da hautatutako hizkuntza eta ahotsa audioa erreproduzitu gabe. Narratzailea desgaitzeak memoria askatzen du.",
+  "preload": "Kargatu eredua Obsidian abiaraztean",
   "textLanguage": "Testu hizkuntza",
   "voice": "Ahotsa",
   "voiceHint": "Aukeratu integratutako ahotsa edo zure hizketa-lagina.",

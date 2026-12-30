@@ -5,6 +5,7 @@
   "idleTimeout": "Model dihapus dari memori setelah {value} menit tidak aktif.",
   "enableNarrator": "Aktifkan narator",
   "narratorHint": "Mengaktifkan narator memuat model dengan bahasa dan suara yang dipilih tanpa memutar audio. Menonaktifkan narator akan mengosongkan memori.",
+  "preload": "Muat model saat Obsidian dimulai",
   "textLanguage": "Bahasa teks",
   "voice": "Suara",
   "voiceHint": "Pilih suara bawaan atau contoh ucapan Anda sendiri.",

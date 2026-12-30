@@ -31,6 +31,25 @@ def unpack_source(archive: Path, destination: Path, expected: str) -> None:
             output.write(content)
 
 
+def unpack_windows_runtime(members: tarfile.TarFile) -> None:
+    required = {"msvcp140.dll", "msvcp140_1.dll", "vcruntime140.dll", "vcruntime140_1.dll"}
+    for member in members:
+        if member.name not in required or not member.isfile():
+            continue
+        if not 0 < member.size <= 4 * 1024**2:
+            raise ValueError("Invalid Visual C++ library")
+        with members.extractfile(member) as source:
+            data = source.read()
+        for directory in (Path(sys.prefix), Path("bin")):
+            target = directory / member.name
+            if not target.is_file():
+                with target.open("xb") as output:
+                    output.write(data)
+        required.remove(member.name)
+    if required:
+        raise ValueError("Incomplete Visual C++ runtime")
+
+
 def unpack_extensions(archives: list[str]) -> None:
     import zstandard
 
@@ -40,6 +59,9 @@ def unpack_extensions(archives: list[str]) -> None:
             payload, = [entry for entry in archive.namelist() if entry.startswith("pkg-") and entry.endswith(".tar.zst")]
             with archive.open(payload) as data, zstandard.ZstdDecompressor().stream_reader(data) as stream:
                 with tarfile.open(fileobj=stream, mode="r|") as members:
+                    if sys.platform == "win32" and Path(name).name.startswith("vc14_runtime-"):
+                        unpack_windows_runtime(members)
+                        continue
                     for member in members:
                         if not member.isfile() or not member.name.startswith(prefix):
                             continue

@@ -5,6 +5,7 @@
   "idleTimeout": "Model {value} dəqiqəlik hərəkətsizlikdən sonra yaddaşdan silinir.",
   "enableNarrator": "Danışmanı aktivləşdirin",
   "narratorHint": "Danışıqçının işə salınması modeli audio oxutmadan seçilmiş dil və səslə yükləyir. Danışıqçının söndürülməsi yaddaşı boşaldır.",
+  "preload": "Obsidian başladıqda modeli yüklə",
   "textLanguage": "Mətn dili",
   "voice": "Səs",
   "voiceHint": "Daxili səs və ya öz nitq nümunənizi seçin.",

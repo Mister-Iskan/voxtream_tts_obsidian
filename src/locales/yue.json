@@ -5,6 +5,7 @@
   "idleTimeout": "個模型喺{value}分鐘嘅閒置之後會從記憶中清除。",
   "enableNarrator": "啟用朗讀器",
   "narratorHint": "啟用旁白功能會喺模型入面載入所選語言同語音，而唔會播放音訊。停用旁白可以騰出記憶體。",
+  "preload": "啟動 Obsidian 時載入模型",
   "textLanguage": "文字語言",
   "voice": "聲音",
   "voiceHint": "揀內置語音或者你自己嘅語音樣本。",

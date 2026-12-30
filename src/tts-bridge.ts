@@ -3,18 +3,21 @@ import { accessSync, constants, statSync } from "fs";
 import { isAbsolute, join } from "path";
 import { installation, lease, runtimePaths } from "./device";
 import { processFailure, systemCode } from "./diagnostics";
-import { ControlMessage, encodeSpeak, MAX_EVENT_BYTES, parseBridgeEvent, SpeakInput } from "./protocol";
+import { ControlMessage, encodeSpeak, MAX_EVENT_BYTES, parseBridgeEvent, SpeakInput, STREAM_VERSION } from "./protocol";
 import { UiError } from "./messages";
 import { AudioQueueItem, DEFAULT_SETTINGS, ModelState } from "./types";
 
 interface SpeakHandlers {
   onStarted: (totalSentences: number) => void;
+  onReady?: (windowPackets: number) => void;
   onAudio: (audio: AudioQueueItem) => void;
 }
 
 interface SpeechSession extends SpeakHandlers {
   id: string;
   totalSentences: number | null;
+  ready: boolean;
+  paused: boolean;
   resolve: () => void;
   reject: (error: Error) => void;
 }
@@ -28,6 +31,7 @@ export class TtsBridge {
   private stderr = "";
   private active: SpeechSession | null = null;
   private idleTimer: number | null = null;
+  private progressTimer?: number;
   private idleMinutes = DEFAULT_SETTINGS.idleMinutes;
   private modelState: ModelState = "cold";
   private readonly closing = new Set<Promise<void>>();
@@ -46,7 +50,8 @@ export class TtsBridge {
       const child = this.ensureChild(input);
       this.cancel();
       this.clearIdleTimer();
-      this.active = { ...handlers, id: input.id, totalSentences: null, resolve, reject };
+      this.active = { ...handlers, id: input.id, totalSentences: null, ready: false, paused: false, resolve, reject };
+      this.watchProgress();
       try {
         if (this.modelState !== "warm") this.setModelState("warming");
         child.stdin.write(line);
@@ -58,6 +63,24 @@ export class TtsBridge {
 
   consumed(id: string): void {
     this.writeControl({ action: "consumed", id });
+    if (this.active?.id === id) this.watchProgress();
+  }
+
+  setPaused(id: string, paused: boolean): void {
+    if (this.active?.id !== id) return;
+    this.active.paused = paused;
+    this.watchProgress();
+  }
+
+  private watchProgress(): void {
+    window.clearTimeout(this.progressTimer);
+    const active = this.active;
+    if (!active || active.paused) return;
+    this.progressTimer = window.setTimeout(() => {
+      if (this.active !== active) return;
+      const stage = active.totalSentences === null ? "started" : active.ready ? "audio" : "ready";
+      this.dispose(new UiError("modelFailed", "Timeout: " + stage));
+    }, active.ready ? 60_000 : 120_000);
   }
 
   skip(id: string, sentenceIndex: number): void {
@@ -80,12 +103,24 @@ export class TtsBridge {
 
   async shutdownAndWait(): Promise<void> {
     this.shutdown();
-    await Promise.all(this.closing);
+    if (!this.closing.size) return;
+    let timer: number | undefined;
+    try {
+      await Promise.race([
+        Promise.all(this.closing),
+        new Promise<never>((_, reject) => {
+          timer = window.setTimeout(() => reject(new UiError("pythonFailed", "Timeout: shutdown")), 10_000);
+        })
+      ]);
+    } finally {
+      window.clearTimeout(timer);
+    }
   }
 
   private ensureChild({ pythonCommand, pluginDirectory, deviceDirectory }: SpeakInput): ChildProcessWithoutNullStreams {
     if (!isAbsolute(pluginDirectory)) throw new UiError("localFolder");
     const managed = deviceDirectory && installation(deviceDirectory);
+    if (managed && managed.streamVersion > STREAM_VERSION) throw new UiError("versionMismatch");
     if (deviceDirectory && !managed && !pythonCommand) {
       throw new UiError("installPlugin");
     }
@@ -152,7 +187,14 @@ export class TtsBridge {
             active.totalSentences = event.totalSentences;
             active.onStarted(event.totalSentences);
             break;
+          case "ready":
+            if (active.ready) return this.dispose(new UiError("modelFailed", "Duplicate ready"));
+            active.ready = true;
+            this.setModelState("warm");
+            active.onReady?.(event.windowPackets);
+            break;
           case "audio":
+            active.ready = true;
             this.setModelState("warm");
             active.onAudio(event.packet);
             break;
@@ -164,6 +206,7 @@ export class TtsBridge {
             else active.reject(new Error(event.error));
             this.scheduleIdle();
         }
+        if (this.active === active) this.watchProgress();
       } catch {
         return this.dispose(new Error("Не удалось обработать событие воспроизведения VoXtream3."));
       }
@@ -190,6 +233,7 @@ export class TtsBridge {
   }
 
   private scheduleIdle(): void {
+    window.clearTimeout(this.progressTimer);
     this.clearIdleTimer();
     if (this.child && !this.active) {
       if (this.modelState === "warming") this.setModelState("interrupted");
@@ -198,6 +242,7 @@ export class TtsBridge {
   }
 
   private dispose(reason: Error): void {
+    window.clearTimeout(this.progressTimer);
     this.clearIdleTimer();
     const child = this.child;
     this.child = null;

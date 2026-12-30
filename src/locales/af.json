@@ -5,6 +5,7 @@
   "idleTimeout": "Die model word uit die geheue verwyder na {value} minute se onaktiwiteit.",
   "enableNarrator": "Aktiveer die verteller",
   "narratorHint": "Aktivering van die verteller laai die model met die geselekteerde taal en stem sonder om oudio te speel. As u die verteller deaktiveer, maak u geheue vry.",
+  "preload": "Laai die model wanneer Obsidian begin",
   "textLanguage": "Tekstaal",
   "voice": "Stem",
   "voiceHint": "Kies 'n ingeboude stem of jou eie spraakvoorbeeld.",

@@ -5,6 +5,7 @@
   "idleTimeout": "Modelul este șters din memorie după {value} de minute de inactivitate.",
   "enableNarrator": "Activați naratorul",
   "narratorHint": "Activarea naratorului încarcă modelul cu limba și vocea selectate fără a reda audio. Dezactivarea naratorului eliberează memorie.",
+  "preload": "Încarcă modelul la pornirea Obsidian",
   "textLanguage": "Limba textului",
   "voice": "Vocea",
   "voiceHint": "Alegeți o voce încorporată sau propriul eșantion de vorbire.",

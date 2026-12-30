@@ -5,6 +5,7 @@
   "idleTimeout": "Model piştî {value} hûrdeman bêçalaktiyê ji bîrê tê paqij kirin.",
   "enableNarrator": "Vebêjer çalak bike",
   "narratorHint": "Çalakkirina vebêjer bêyî lêxistina deng, modelê bi ziman û dengê hilbijartî bar dike. Neçalakkirina vebêjer bîrê azad dike.",
+  "preload": "Dema Obsidian dest pê dike modelê bar bike",
   "textLanguage": "Zimanê nivîsê",
   "voice": "Deng",
   "voiceHint": "Dengek çêkirî an nimûneya axaftina xweya xwe hilbijêrin.",

@@ -5,6 +5,7 @@
   "idleTimeout": "Mudel kustutatakse mälust pärast {value}-minutilist tegevusetust.",
   "enableNarrator": "Luba jutustaja",
   "narratorHint": "Jutustaja lubamine laadib mudeli valitud keele ja häälega ilma heli esitamata. Jutustaja keelamine vabastab mälu.",
+  "preload": "Laadi mudel Obsidiani käivitamisel",
   "textLanguage": "Teksti keel",
   "voice": "Hääl",
   "voiceHint": "Valige sisseehitatud hääl või oma kõnenäidis.",

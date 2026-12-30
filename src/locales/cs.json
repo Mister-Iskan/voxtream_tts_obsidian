@@ -5,6 +5,7 @@
   "idleTimeout": "Model je vymazán z paměti po {value} minutách nečinnosti.",
   "enableNarrator": "Povolit vypravěče",
   "narratorHint": "Povolení vypravěče načte model s vybraným jazykem a hlasem bez přehrávání zvuku. Vypnutím vypravěče se uvolní paměť.",
+  "preload": "Načíst model při spuštění Obsidianu",
   "textLanguage": "Jazyk textu",
   "voice": "Hlas",
   "voiceHint": "Vyberte si vestavěný hlas nebo vlastní ukázku řeči.",

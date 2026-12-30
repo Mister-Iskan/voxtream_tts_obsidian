@@ -2,6 +2,7 @@ import type { LanguageCode } from "./languages";
 import { AudioQueueItem, isRecord, TtsSettings } from "./types";
 
 export const MAX_EVENT_BYTES = 256 * 1024 + 4096;
+export const STREAM_VERSION = 2;
 const MAX_INPUT_BYTES = 192 * 1024;
 const MAX_PACKET_MS = 960;
 
@@ -20,12 +21,13 @@ export type ControlMessage =
 
 type BridgeEvent =
   | { event: "started"; totalSentences: number }
+  | { event: "ready"; windowPackets: number }
   | { event: "audio"; packet: AudioQueueItem }
   | { event: "completed" }
   | { event: "error"; error: string };
 
 export function encodeSpeak({ id, text, language, voice, cleanup, speakingRate }: SpeakInput): string {
-  const params = { text, language, voice, cleanup, speakingRate, audioMode: "pcm" };
+  const params = { text, language, voice, cleanup, speakingRate, audioMode: "pcm", streamVersion: STREAM_VERSION };
   const line = JSON.stringify({ action: "speak", id, params }) + "\n";
   if (Buffer.byteLength(line) > MAX_INPUT_BYTES) {
     throw new Error("Выделение слишком большое. Попробуйте выбрать меньший фрагмент.");
@@ -58,6 +60,11 @@ export function parseBridgeEvent(
     case "started":
       if (total !== null) return new Error("VoXtream3 прислал повторное начало синтеза.");
       return integer(data.totalSentences, 1) ? { event: "started", totalSentences: data.totalSentences } : invalidEvent();
+    case "ready":
+      if (total === null || data.streamVersion !== STREAM_VERSION || !integer(data.windowPackets, 1, 32)) {
+        return invalidEvent();
+      }
+      return { event: "ready", windowPackets: data.windowPackets };
     case "audio": {
       if (total === null) return new Error("VoXtream3 прислал аудио до начала синтеза.");
       const { sentenceIndex, sampleRate, audioBase64 } = data;

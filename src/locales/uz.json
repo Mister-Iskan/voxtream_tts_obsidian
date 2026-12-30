@@ -5,6 +5,7 @@
   "idleTimeout": "Model {value} daqiqa harakatsizlikdan keyin xotiradan o'chiriladi.",
   "enableNarrator": "Hikoyachini yoqing",
   "narratorHint": "Hikoyachini yoqish modelni tanlangan til va ovoz bilan audio o'ynatmasdan yuklaydi. Hikoyachini o'chirib qo'yish xotirani bo'shatadi.",
+  "preload": "Obsidian ishga tushganda modelni yuklash",
   "textLanguage": "Matn tili",
   "voice": "Ovoz",
   "voiceHint": "O'rnatilgan ovozni yoki o'zingizning nutq namunangizni tanlang.",

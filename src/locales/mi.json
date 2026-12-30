@@ -5,6 +5,7 @@
   "idleTimeout": "Ka whakakorehia te tauira mai i te mahara i muri i te {value} meneti o te kore mahi.",
   "enableNarrator": "Whakahohehia te kai korero",
   "narratorHint": "Ma te whakahohe i te kaikorero ka utaina te tauira ki te reo me te reo kua tohua me te kore e purei ororongo. Ko te whakakore i te kai korero ka wetekina te mahara.",
+  "preload": "Utaina te tauira ina tīmata a Obsidian",
   "textLanguage": "Te reo tuhi",
   "voice": "Reo",
   "voiceHint": "Kōwhiria he reo hanga-i roto ranei i to ake tauira korero.",

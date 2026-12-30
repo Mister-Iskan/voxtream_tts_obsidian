@@ -5,6 +5,7 @@
   "idleTimeout": "Mfano huo huondolewa kwenye kumbukumbu baada ya dakika {value} za kutofanya kazi.",
   "enableNarrator": "Wezesha msimulizi",
   "narratorHint": "Kuwezesha msimulizi hupakia muundo na lugha na sauti iliyochaguliwa bila kucheza sauti. Kuzima msimulizi hufungua kumbukumbu.",
+  "preload": "Pakia modeli Obsidian inapoanza",
   "textLanguage": "Lugha ya maandishi",
   "voice": "Sauti",
   "voiceHint": "Chagua sauti iliyojengewa ndani au sampuli yako ya hotuba.",

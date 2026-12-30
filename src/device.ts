@@ -77,7 +77,8 @@ export function installation(root: string) {
       : entry.isFile() && ["installation.json", "checksums.json", ".DS_Store"].includes(entry.name);
     if (!allowed) throw invalid;
   }
-  return { directory, version: record.version, bytes: record.bytes, checks: record.checks };
+  const streamVersion = typeof record.streamVersion === "number" ? record.streamVersion : 1;
+  return { directory, version: record.version, bytes: record.bytes, checks: record.checks, streamVersion };
 }
 
 export function runtimePaths(directory: string) {
@@ -96,6 +97,8 @@ export function runtimePaths(directory: string) {
       ? { LLAMA_CPP_LIB_PATH: runtime, MTMD_CPP_LIB: runtime } : {}),
     PATH: (windows ? [bin, system32, systemRoot] : [bin, "/usr/bin", "/bin"]).join(delimiter),
     HOME: cache, TMPDIR: temp, TMP: temp, TEMP: temp, XDG_CACHE_HOME: cache,
+    VOXTREAM_PROMPT_CACHE: join(cache, "prompts"),
+    ...(process.platform === "darwin" ? { GGML_METAL_DEVICES: "0" } : {}),
     LANG: "en_US.UTF-8", HF_HOME: join(models, "huggingface"), HF_HUB_CACHE: join(models, "huggingface", "hub"),
     HF_HUB_OFFLINE: "1", HF_HUB_DISABLE_TELEMETRY: "1", TRANSFORMERS_OFFLINE: "1",
     PYTHAINLP_OFFLINE: "1", PYTHAINLP_DATA: join(models, "pythainlp-data"), NLTK_DATA: join(models, "nltk_data"),

@@ -5,6 +5,7 @@
   "idleTimeout": "Il-mudell jitneħħa mill-memorja wara {value} minuta ta' inattività.",
   "enableNarrator": "Ippermetti n-narratur",
   "narratorHint": "L-abilitazzjoni tan-narratur jgħabbi l-mudell bil-lingwa u l-vuċi magħżula mingħajr ma tindaqq l-awdjo. Id-diżattivazzjoni tan-narratur tillibera l-memorja.",
+  "preload": "Tella’ l-mudell meta jibda Obsidian",
   "textLanguage": "Lingwa tat-test",
   "voice": "Leħen",
   "voiceHint": "Agħżel vuċi integrata jew kampjun tad-diskors tiegħek stess.",

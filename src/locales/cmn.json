@@ -5,6 +5,7 @@
   "idleTimeout": "{value} 分钟不活动后，模型将从内存中清除。",
   "enableNarrator": "启用朗读器",
   "narratorHint": "启用旁白可以使用选定的语言和语音加载模型，而无需播放音频。禁用旁白可以释放内存。",
+  "preload": "启动 Obsidian 时加载模型",
   "textLanguage": "文字语言",
   "voice": "语音",
   "voiceHint": "选择内置语音或您自己的语音样本。",

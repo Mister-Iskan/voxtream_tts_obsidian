@@ -5,6 +5,7 @@
   "idleTimeout": "Mae'r model yn cael ei glirio o'r cof ar ôl {value} munud o anweithgarwch.",
   "enableNarrator": "Galluogi'r adroddwr",
   "narratorHint": "Mae galluogi'r adroddwr yn llwytho'r model gyda'r iaith a'r llais a ddewiswyd heb chwarae sain. Mae analluogi'r adroddwr yn rhyddhau'r cof.",
+  "preload": "Llwytho’r model wrth gychwyn Obsidian",
   "textLanguage": "Iaith testun",
   "voice": "Llais",
   "voiceHint": "Dewiswch lais adeiledig neu eich sampl lleferydd eich hun.",

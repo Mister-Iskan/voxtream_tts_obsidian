@@ -14,7 +14,11 @@ The plugin runs inside Obsidian, not as a standalone app or web server. You can 
 
 **Target platforms:** Obsidian Desktop 1.8.7 or later on macOS (Apple silicon), Windows x64 and Linux (x64 or ARM64, experimental). On Linux, use a glibc-based distribution such as Ubuntu 24.04 with `curl` and `tar` in `/usr/bin`.
 
+**Upgrading from 0.1.7?** Choose **Local environment → Repair** once to update the core. Older environments remain playable with a smaller buffer. Repair verifies and reuses existing model weights and keeps your MP3s.
+
 ## Network access
+
+On Windows x64, setup also downloads the Visual C++ runtime from conda-forge into the private environment. It does not change system libraries.
 
 **Reading aloud works offline** once the local environment is ready. The plugin sends the selected text to a Python process on your computer. It does not upload your notes, voice samples, or generated speech.
 
@@ -31,6 +35,7 @@ The plugin stores the runtime and voice samples outside your vault so all vaults
 | Windows | `%LOCALAPPDATA%\VoXtream3\` |
 | Linux | `$XDG_DATA_HOME/VoXtream3/` or `~/.local/share/VoXtream3/` by default |
 
+- `managed/cache/prompts/` stores local voice encodings, including custom voices. Removing an MP3 does not erase its cached encoding. Removing the environment clears the cache.
 - `managed/` contains Python, the TTS core, the cutter, audio tools, models, dictionaries, caches, and temporary files.
 - `.model-cache-v1/` keeps completed model files if setup fails or is canceled. Setup checks their SHA-256 hashes before reuse and clears the cache after a successful install or repair.
 - `voices/` contains your custom MP3s and saved YouTube clips. The selected file name is saved in the vault’s plugin settings and may sync, but the MP3 itself stays outside the vault.
@@ -54,7 +59,7 @@ Select text in a Markdown note or a PDF with a text layer in the main Obsidian w
 
 Opening Obsidian does not load the model. When you manually enable the narrator, the plugin loads the model in the background using the selected language and voice. It does not play the test phrase. You can start reading before loading finishes. The plugin reuses the same Python process unless the environment path changes.
 
-The panel shows **Model loaded** once the first audio packet arrives. Pausing or stopping playback keeps the model in memory. Under **Narrator**, choose how long it stays loaded when idle: 5 (default), 10, 15, 30, or 60 minutes.
+The panel shows **Model loaded** when the core signals readiness (on older cores, at the first audio packet). **Load the model when Obsidian starts** is off by default. It runs silently and does not install anything. Pausing or stopping playback keeps the model in memory. Under **Narrator**, choose how long it stays loaded when idle: 5 (default), 10, 15, 30, or 60 minutes.
 
 Click **⏻ Unload model** to stop reading and free memory without disabling the narrator. Select some text and press **▶** to reload the model and start reading. Disabling the narrator also unloads the model and hides the panel.
 
@@ -101,17 +106,17 @@ Setup downloads resources for all supported languages but tests offline speech o
 
 ### JSONL protocol
 
-The plugin sends `speak`, `consumed`, `skip`, and `cancel` commands over `stdin`. The core returns `started`, `audio`, `completed`, and `error` events over `stdout`.
+The plugin sends `speak`, `consumed`, `skip`, and `cancel` commands over `stdin`. The core returns `started`, `ready` (v2), `audio`, `completed`, and `error` events over `stdout`.
 
 - Each active request emits one `started` event before `audio` and `completed`. An `error` can arrive before `started`. The client ignores late events for canceled request IDs, but still checks line size and JSON validity.
 - `completed` marks the end of synthesis, not playback. The player finishes playing any queued packets.
-- Python allows up to three unacknowledged packets. The player acknowledges a packet only after playing or discarding it, so the buffer does not grow while paused.
+- Python allows up to 20 unacknowledged packets in v2 (three in v1). The player acknowledges a packet only after playing or discarding it, so the buffer does not grow while paused.
 
 The idle timer starts when synthesis finishes or is canceled. There are no HTTP endpoints or temporary WAV files. The speaker encoder does not use Torch Hub.
 
 ### PCM packets
 
-- The plugin sets `"audioMode":"pcm"` in the `params` of each `speak` command. The first four packets contain up to 240 ms of audio each. Subsequent packets contain up to 960 ms each. These figures describe audio duration, not synthesis latency.
+- The plugin sets `"audioMode":"pcm"` in the `params` of each `speak` command. With `"streamVersion":2`, all packets contain up to 240 ms of audio each. The player normally buffers 720 ms before playback and 1.44 s after an underrun; a short final clip plays without waiting. Legacy cores can send packets up to 960 ms. These figures describe audio duration, not synthesis latency.
 - Each `audio` event contains `mimeType: "audio/pcm"`, `sampleRate`, `channels: 1`, `sampleFormat: "s16le"`, `audioBase64`, and `sentenceIndex`. Several packets can share the same `sentenceIndex` because it identifies a text group.
 - Sending `skip` with the current `sentenceIndex` stops synthesis for that group. The player discards any packets it has already received for the group and acknowledges them with `consumed`.
 - The optional `speakingRate` parameter defaults to 4 syllables per second. At speeds above 1×, the player uses WSOLA to shorten PCM packets. At 1×, it passes them to Web Audio unchanged.

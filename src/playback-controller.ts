@@ -10,6 +10,7 @@ interface PlaybackControls {
   unload: () => void;
   error: (message: Error) => void;
   consumed: (id: string) => void;
+  paused: (id: string, paused: boolean) => void;
   skip: (id: string, index: number) => void;
   change: (settings: Pick<TtsSettings, "playbackRate"> | Pick<TtsSettings, "volume">) => void;
 }
@@ -21,11 +22,15 @@ function nextPreset(presets: number[], value: number): number {
 
 export class PlaybackController {
   private readonly player: PcmPlayer;
+  private outputTimer?: ReturnType<typeof setTimeout>;
   private panel?: ReturnType<typeof createSpeakerStatus>;
   private session: { id: string; total: number; current: number; completed: boolean } | null = null;
 
   constructor(private readonly controls: PlaybackControls) {
-    this.player = new PcmPlayer(controls.consumed, () => this.update());
+    this.player = new PcmPlayer((id) => {
+      this.clearOutputTimer();
+      controls.consumed(id);
+    }, () => this.update());
   }
 
   get requestId(): string | null {
@@ -57,10 +62,12 @@ export class PlaybackController {
 
   async startSession(id: string): Promise<void> {
     this.session = { id, total: 0, current: 0, completed: false };
+    this.player.beginStream(3);
     this.update();
     try {
       await this.player.activate();
     } catch {
+      if (this.requestId === id) this.player.dispose();
       throw new UiError("audioStartFailed");
     }
   }
@@ -71,6 +78,10 @@ export class PlaybackController {
     this.update();
   }
 
+  ready(id: string, windowPackets: number): void {
+    if (id === this.requestId) this.player.beginStream(windowPackets);
+  }
+
   enqueueAudio(packet: AudioQueueItem): void {
     if (packet.requestId === this.requestId) this.player.enqueue(packet);
   }
@@ -78,16 +89,19 @@ export class PlaybackController {
   completed(id: string): void {
     if (this.session?.id !== id) return;
     this.session.completed = true;
+    this.player.finishStream();
     this.update();
   }
 
   clearSession(): void {
+    this.clearOutputTimer();
     this.session = null;
     this.player.clear();
     this.panel?.update("idle", 0, 0);
   }
 
   dispose(): void {
+    this.clearOutputTimer();
     this.panel = undefined;
     this.player.dispose();
   }
@@ -96,14 +110,23 @@ export class PlaybackController {
     const session = this.session;
     if (!session) return this.controls.play();
     if (!this.player.isPaused) {
-      if (this.player.sentenceIndex !== null) this.player.pause();
+      if (this.player.sentenceIndex !== null) {
+        this.controls.paused(session.id, true);
+        this.player.pause();
+      }
       return;
     }
     try {
       await this.player.activate();
-      if (this.session === session) this.player.resume();
+      if (this.session === session) {
+        this.controls.paused(session.id, false);
+        this.player.resume();
+      }
     } catch {
-      if (this.session === session) this.controls.error(new UiError("audioResumeFailed"));
+      if (this.session === session) {
+        this.player.dispose();
+        this.controls.error(new UiError("audioResumeFailed"));
+      }
     }
   }
 
@@ -114,13 +137,26 @@ export class PlaybackController {
     this.player.skipThrough(index);
   }
 
+  private clearOutputTimer(): void {
+    clearTimeout(this.outputTimer);
+    this.outputTimer = undefined;
+  }
+
   private update(): void {
     const session = this.session;
     if (!session) return this.panel?.update("idle", 0, 0);
     const index = this.player.sentenceIndex;
     if (session.completed && index === null) return this.clearSession();
     if (index !== null) session.current = index + 1;
-    const state: SpeakerState = this.player.isPaused ? "paused" : index === null ? "loading" : "speaking";
+    if (!this.player.scheduled) this.clearOutputTimer();
+    else if (!this.outputTimer) {
+      this.outputTimer = setTimeout(() => {
+        if (this.session !== session) return;
+        this.player.dispose();
+        this.controls.error(new UiError("audioResumeFailed", "Timeout: PCM"));
+      }, 15_000);
+    }
+    const state: SpeakerState = this.player.isPaused ? "paused" : this.player.scheduled ? "speaking" : "loading";
     this.panel?.update(state, session.current, session.total, index !== null && session.current < session.total);
   }
 }

@@ -58,6 +58,7 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     const minutes = new Intl.NumberFormat(ui.locale, { style: "unit", unit: "minute" });
     const narrator: SettingsRow[] = [
       this.toggle("dictorEnabled", strings.enableNarrator, strings.narratorHint),
+      this.toggle("preload", strings.preload),
       { name: idleLabel(plugin.settings.idleMinutes), render: row => {
         row.addDropdown(dropdown => {
           for (const value of IDLE_MINUTES) dropdown.addOption(String(value), minutes.format(value));
@@ -374,7 +375,7 @@ export class VoXtreamSettingsTab extends PluginSettingTab {
     });
   }
 
-  private toggle(key: "dictorEnabled" | "cleanup" | "showSpeakerStatus", name: string, desc?: string): SettingsRow {
+  private toggle(key: "dictorEnabled" | "preload" | "cleanup" | "showSpeakerStatus", name: string, desc?: string): SettingsRow {
     return { name, desc, render: row => {
       row.addToggle((toggle) => toggle.setValue(this.plugin.settings[key])
         .onChange((value) => this.plugin.updateSettings({ [key]: value })));

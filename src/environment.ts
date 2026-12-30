@@ -9,6 +9,7 @@ import type { LanguageCode } from "./languages";
 import { Label, UiError } from "./messages";
 import { provision, requiredGB, supported } from "./provision";
 import { isRecord } from "./types";
+import { STREAM_VERSION } from "./protocol";
 
 export { sha256, supported, requiredGB };
 export type Task = "install" | "repair" | "verify" | "remove";
@@ -113,7 +114,8 @@ export async function manage(root: string, task: Task, signal: AbortSignal, prog
       await checkTools(stage, signal, progress);
       progress("environment", 97);
       if (installation(root)?.checks !== current?.checks) throw new UiError("refresh");
-      await writeFile(join(stage, "installation.json"), JSON.stringify({ owner, version, bytes, checks }), { flag: "wx" });
+      const record = { owner, version, bytes, checks, streamVersion: STREAM_VERSION };
+      await writeFile(join(stage, "installation.json"), JSON.stringify(record), { flag: "wx" });
       progress(task, 98);
       signal.throwIfAborted();
       if (current) await moveEnvironment(target, previous, "backup");

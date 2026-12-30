@@ -5,6 +5,7 @@
   "idleTimeout": "Modeli fshihet nga kujtesa pas {value} minutash pasiviteti.",
   "enableNarrator": "Aktivizoni transmetuesin",
   "narratorHint": "Aktivizimi i transmetuesit ngarkon modelin me gjuhën dhe zërin e zgjedhur pa luajtur audio. Çaktivizimi i narratorit çliron kujtesën.",
+  "preload": "Ngarko modelin kur niset Obsidian",
   "textLanguage": "Gjuha e tekstit",
   "voice": "Zëri",
   "voiceHint": "Zgjidhni një zë të integruar ose mostrën tuaj të të folurit.",

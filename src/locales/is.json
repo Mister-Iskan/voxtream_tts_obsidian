@@ -5,6 +5,7 @@
   "idleTimeout": "Líkanið er hreinsað úr minni eftir {value} mínútna óvirkni.",
   "enableNarrator": "Virkjaðu sögumann",
   "narratorHint": "Með því að virkja sögumanninn hleður líkanið valið tungumál og rödd án þess að spila hljóð. Slökkt er á sögumanni losar um minni.",
+  "preload": "Hlaða líkaninu þegar Obsidian ræsist",
   "textLanguage": "Textamál",
   "voice": "Rödd",
   "voiceHint": "Veldu innbyggða rödd eða þitt eigið taldæmi.",

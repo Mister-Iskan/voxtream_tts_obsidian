@@ -1,7 +1,7 @@
 import { remote } from "electron";
 import { apiVersion, App, FileSystemAdapter, getLanguage, MarkdownView, moment, Notice, Plugin } from "obsidian";
 import { resolve } from "path";
-import { checkRoot, deviceRoot } from "./device";
+import { checkRoot, deviceRoot, installation } from "./device";
 import { issueReport, modelProblem, Operation, Stage } from "./diagnostics";
 import { interfaceLanguage, systemSpeechLanguage, UiText } from "./i18n";
 import { LanguageCode, LANGUAGES } from "./languages";
@@ -47,6 +47,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
     stop: () => this.stop(),
     unload: () => this.shutdown(),
     consumed: (id) => this.bridge.consumed(id),
+    paused: (id, paused) => this.bridge.setPaused(id, paused),
     skip: (id, index) => this.bridge.skip(id, index),
     change: (settings) => void this.updateSettings(settings),
     error: (message) => {
@@ -80,10 +81,15 @@ export default class VoXtreamTtsPlugin extends Plugin {
     const tab = this.settingsTab = new VoXtreamSettingsTab(this.app, this);
     this.addSettingTab(tab);
     this.register(() => tab.dispose());
-    this.app.workspace.onLayoutReady(() => tab.offerSetup());
+    this.app.workspace.onLayoutReady(() => {
+      if (this.settingsTab !== tab) return;
+      tab.offerSetup();
+      this.preload();
+    });
   }
 
   onunload(): void {
+    this.settingsTab = undefined;
     this.shutdown();
     this.playback.dispose();
   }
@@ -123,6 +129,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
     if (changes.uiLanguage !== undefined) this.setInterfaceLanguage();
     if (wasEnabled && !this.settings.dictorEnabled) this.shutdown();
     if (!wasEnabled && this.settings.dictorEnabled) void this.warmDictor();
+    else if (changes.preload === true) this.preload();
     this.playback.configure(this.settings, this.ui);
     const { pythonCommand, ...portable } = this.settings;
     if (changes.pythonCommand !== undefined) this.app.saveLocalStorage?.("voxtream3-tts:python", pythonCommand || null);
@@ -158,7 +165,19 @@ export default class VoXtreamTtsPlugin extends Plugin {
     };
   }
 
-  private async warmDictor(): Promise<void> {
+  private preload(): void {
+    if (!this.settings.preload || !this.settings.dictorEnabled || this.maintaining ||
+        this.playback.requestId || this.warmupId) return;
+    try {
+      if (this.settings.pythonCommand || (this.deviceDirectory && installation(this.deviceDirectory))) {
+        void this.warmDictor(true);
+      }
+    } catch (error) {
+      this.recordFailure("load", error);
+    }
+  }
+
+  private async warmDictor(background = false): Promise<void> {
     const input = this.speechRequest();
     if (!input) return;
     this.warmupId = input.id;
@@ -167,7 +186,7 @@ export default class VoXtreamTtsPlugin extends Plugin {
         onStarted: () => undefined,
         onAudio: (packet) => this.bridge.consumed(packet.requestId)
       });
-      if (this.warmupId === input.id && !this.playback.requestId) new Notice(this.ui.strings.speechReady);
+      if (!background && this.warmupId === input.id && !this.playback.requestId) new Notice(this.ui.strings.speechReady);
     } catch (error) {
       if (this.warmupId !== input.id || this.playback.requestId || error instanceof TtsBridgeCanceledError) return;
       this.notifyFailure("load", error);
@@ -188,12 +207,16 @@ export default class VoXtreamTtsPlugin extends Plugin {
     this.stop();
     const { id } = input;
     try {
-      await this.playback.startSession(id);
-      if (this.playback.requestId !== id) return;
-      await this.bridge.speak(input, {
-        onStarted: (total) => this.playback.started(id, total),
-        onAudio: (packet) => this.playback.enqueueAudio(packet)
+      const activation = this.playback.startSession(id);
+      const speech = Promise.resolve().then(() => {
+        if (this.playback.requestId !== id) return;
+        return this.bridge.speak(input, {
+          onStarted: (total) => this.playback.started(id, total),
+          onReady: (windowPackets) => this.playback.ready(id, windowPackets),
+          onAudio: (packet) => this.playback.enqueueAudio(packet)
+        });
       });
+      await Promise.all([activation, speech]);
       this.playback.completed(id);
     } catch (error) {
       if (error instanceof TtsBridgeCanceledError || this.playback.requestId !== id) return;

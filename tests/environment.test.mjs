@@ -30,6 +30,13 @@ const fixtureProvision = {
 };
 const api = await loadEnvironment({}, [fixtureProvision]);
 
+test("the macOS CPU-only runtime skips the Metal compiler during setup and playback", async () => {
+  const mac = await loadEnvironment({ "process.platform": '"darwin"' }, [fixtureProvision]);
+  const root = resolve("runtime-test");
+  assert.equal(mac.runtimePaths(root).env.GGML_METAL_DEVICES, "0");
+  assert.equal(mac.setupEnv(root).GGML_METAL_DEVICES, "0");
+});
+
 test("resumes a partial download, falls back to a fresh copy and still checks the digest", async (context) => {
   const { temp } = await fixture(context);
   const file = join(temp, "package");
@@ -168,6 +175,25 @@ test("failed setup retains verified weights only, rechecks them and reuses them 
   await task("remove");
   assert.deepEqual(await readdir(root), ["voices"]);
   assert.equal(await readFile(voice, "utf8"), "keep");
+});
+
+test("repair copies verified model weights without changing the existing environment", async context => {
+  const { root, managed } = await fixture(context);
+  const { mock, calls } = await mockDownloads(context);
+  const cache = api.modelCache(root);
+  await mkdir(cache);
+  await mkdir(join(managed, "models"), { recursive: true });
+  const previous = join(managed, "models/weight");
+  await writeFile(previous, "verified");
+  const stage = await mkdtemp(join(root, ".install-"));
+  const target = join(stage, "models/weight");
+  const hash = createHash("sha256").update("verified").digest("hex");
+  const assets = new Map([[hash, { url: "https://example.invalid", targets: [target] }]]);
+  await mock.downloadWeights(stage, cache, assets, context.signal, () => undefined);
+  assert.equal(calls.length, 0);
+  assert.equal(await readFile(target, "utf8"), "verified");
+  await writeFile(target, "changed");
+  assert.equal(await readFile(previous, "utf8"), "verified");
 });
 
 test("cache cleanup refuses unrelated files and redirected directories", async context => {

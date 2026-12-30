@@ -5,6 +5,7 @@
   "idleTimeout": "Modelis ištrinamas iš atminties po {value} minučių neveikimo.",
   "enableNarrator": "Įgalinti pasakotoją",
   "narratorHint": "Įjungus diktorių, modelis įkeliamas pasirinkta kalba ir balsu, neatkuriant garso. Išjungus pasakotoją atlaisvinama atmintis.",
+  "preload": "Įkelti modelį paleidus „Obsidian“",
   "textLanguage": "Teksto kalba",
   "voice": "Balsas",
   "voiceHint": "Pasirinkite įtaisytąjį balsą arba savo kalbos pavyzdį.",

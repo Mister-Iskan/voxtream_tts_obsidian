@@ -82,6 +82,10 @@ export function speakSample(bridge, request, packets, parentSignal, announce = f
       onStarted() {
         started = waitFor("started; waiting-first-PCM", 180);
       },
+      onReady(windowPackets) {
+        assert.equal(windowPackets, 20);
+        waitFor("ready; waiting-first-PCM", 60);
+      },
       onAudio(packet) {
         firstPacket ??= waitFor("first-PCM; waiting-completed", 60);
         if (["en", "ru", "he"].includes(language)) packets.push(packet);

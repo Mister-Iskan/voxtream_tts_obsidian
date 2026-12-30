@@ -5,6 +5,7 @@
   "idleTimeout": "Das Modell wird nach {value} Minuten Inaktivität aus dem Speicher gelöscht.",
   "enableNarrator": "Vorlesefunktion aktivieren",
   "narratorHint": "Beim Aktivieren wird das Modell mit der gewählten Sprache und Stimme lautlos geladen. Beim Deaktivieren wird es entladen.",
+  "preload": "Modell beim Start von Obsidian laden",
   "textLanguage": "Textsprache",
   "voice": "Stimme",
   "voiceHint": "Wählen Sie eine integrierte Stimme oder Ihr eigenes Sprachbeispiel.",

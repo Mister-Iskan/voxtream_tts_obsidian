@@ -5,6 +5,7 @@
   "idleTimeout": "Model dipadamkan daripada ingatan selepas {value} minit tidak aktif.",
   "enableNarrator": "Dayakan narator",
   "narratorHint": "Mendayakan narator memuatkan model dengan bahasa dan suara yang dipilih tanpa memainkan audio. Melumpuhkan narator membebaskan ingatan.",
+  "preload": "Muatkan model apabila Obsidian bermula",
   "textLanguage": "Bahasa teks",
   "voice": "Suara",
   "voiceHint": "Pilih suara terbina dalam atau sampel pertuturan anda sendiri.",

@@ -5,6 +5,7 @@
   "idleTimeout": "The model unloads after {value} minutes of inactivity.",
   "enableNarrator": "Enable the narrator",
   "narratorHint": "Enabling the narrator loads the model with the selected language and voice without playing audio. Disabling it unloads the model.",
+  "preload": "Load the model when Obsidian starts",
   "textLanguage": "Text language",
   "voice": "Voice",
   "voiceHint": "Choose a built-in voice or use a recording.",
