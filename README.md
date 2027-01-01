@@ -14,7 +14,7 @@ The plugin runs inside Obsidian, not as a standalone app or web server. You can 
 
 **Target platforms:** Obsidian Desktop 1.8.7 or later on macOS (Apple silicon), Windows x64 and Linux (x64 or ARM64, experimental). On Linux, use a glibc-based distribution such as Ubuntu 24.04 with `curl` and `tar` in `/usr/bin`.
 
-**Upgrading from 0.1.7?** Choose **Local environment → Repair** once to update the core. Older environments remain playable with a smaller buffer. Repair verifies and reuses existing model weights and keeps your MP3s.
+**Upgrading from 0.1.8 or earlier?** Choose **Local environment → Repair** once to install the new core. Repair verifies and reuses compatible model weights and keeps your MP3s. The new core can synthesize up to five text groups ahead and automatically tunes CPU threads on Windows and macOS.
 
 ## Network access
 
